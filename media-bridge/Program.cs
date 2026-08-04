@@ -162,8 +162,16 @@ static string BrowserContextForTrack(string title, string artist, string album)
     if (foregroundMatch.Handle != IntPtr.Zero) return $"{foregroundMatch.Url} {foregroundMatch.Title}";
     var trackMatch = windows.FirstOrDefault(item => WindowMatchesTrack(item.Title, title, artist, album));
     if (trackMatch.Handle != IntPtr.Zero) return $"{trackMatch.Url} {trackMatch.Title}";
-    return string.Empty;
+    // Browser tab titles often do not contain the media-session title (VK
+    // Video, Kick and embedded SoundCloud players are common examples). If
+    // there is no exact title match, the active URL is still the strongest
+    // source signal available for a browser media session.
+    var fallback = windows[0];
+    return $"{fallback.Url} {fallback.Title}";
 }
+
+static bool IsBrowserSource(string source) =>
+    Regex.IsMatch(source ?? string.Empty, "chrome|edge|firefox|opera|brave|vivaldi|yandex", RegexOptions.IgnoreCase);
 
 static string BrowserCacheKey(string source, string title, string artist, string album) =>
     $"{source}\u0000{title}\u0000{artist}\u0000{album}";
@@ -237,7 +245,9 @@ async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSessionMa
             var itemProps = await item.TryGetMediaPropertiesAsync();
             if (string.IsNullOrWhiteSpace(itemProps.Title)) continue;
             var matchingWindow = TrackWindowTitle(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
-            var browserContext = BrowserContextForTrack(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            var browserContext = IsBrowserSource(item.SourceAppUserModelId ?? string.Empty)
+                ? BrowserContextForTrack(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle)
+                : string.Empty;
             var cacheKey = BrowserCacheKey(item.SourceAppUserModelId ?? string.Empty, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
             if (!string.IsNullOrWhiteSpace(browserContext))
             {
