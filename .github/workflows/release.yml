@@ -1,0 +1,49 @@
+name: Build and publish release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Windows release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.x
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installer and portable package
+        run: npm run dist:beta
+
+      - name: Prepare release notes
+        shell: pwsh
+        run: ./scripts/release-notes.ps1 -Tag "${{ github.ref_name }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Actify ${{ github.ref_name }}
+          body_path: release-notes.md
+          generate_release_notes: false
+          files: |
+            dist/*-Setup.exe
+            release/*-portable.zip

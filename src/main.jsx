@@ -1,0 +1,301 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, EyeOff, ListMusic, Music2, Plus, Settings, Trash2 } from 'lucide-react';
+import { createRoot } from 'react-dom/client';
+import actifyLogo from './assets/activify.svg';
+import './styles.css';
+
+const platformDefaults = [
+  { key: 'browser', name: 'Браузер', homeUrl: null, fallbackIconUrl: './platform-icons/browser.png' },
+  { key: 'yandex', name: 'Яндекс Музыка', homeUrl: 'https://music.yandex.ru/', fallbackIconUrl: './platform-icons/yandex.png' },
+  { key: 'apple', name: 'Apple Music', homeUrl: 'https://music.apple.com/', fallbackIconUrl: './platform-icons/apple.png' },
+  { key: 'soundcloud', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', fallbackIconUrl: './platform-icons/soundcloud.png' },
+  { key: 'youtube', name: 'YouTube Music', homeUrl: 'https://music.youtube.com/', fallbackIconUrl: './platform-icons/youtube.png' },
+  { key: 'youtube-video', name: 'YouTube', homeUrl: 'https://www.youtube.com/', fallbackIconUrl: './platform-icons/youtube-video.png' },
+];
+
+const copy = {
+  ru: {
+    now: 'Сейчас играет', platforms: 'Платформы', settings: 'Настройки',
+    preview: 'Предпросмотр в Discord', profile: 'В профиле', activity: 'В активности',
+    listen: 'Слушать', watch: 'Смотреть', share: 'Actify',
+    track: 'Трек', video: 'Видео', media: 'Медиа', nothing: 'Сейчас ничего не играет',
+    emptyHint: 'Запустите трек или видео в поддерживаемом приложении или браузере — Actify подхватит его автоматически.',
+    platformsHint: 'Включайте только источники, которые должны публиковаться в Discord.',
+    settingsHint: 'Настройки Actify и публикации медиа-активности.', connected: 'подключён', unavailable: 'недоступен',
+    presenceActive: 'Rich Presence активен', waitingDiscord: 'Ожидание Discord',
+    unknownArtist: 'Неизвестный исполнитель', noAlbum: 'Альбом не указан',
+    enabled: 'Включена', disabled: 'Выключена', playing: 'Играет сейчас', paused: 'На паузе',
+    hideActivity: 'Не показывать эту активность',
+    updateTitle: 'Обновления', updateSource: 'Проверка обновлений через GitHub', updateNotConfigured: 'Источник обновлений ещё не настроен.',
+    check: 'Проверить', checkUpdates: 'Проверить обновления', installing: 'Устанавливаем…', checking: 'Проверяем…', currentVersion: 'Установлена актуальная версия',
+    updateAvailable: 'Доступна версия', updateUnavailable: 'Не удалось проверить обновления', updateLater: 'Позже', openDownload: 'Открыть загрузку', close: 'Закрыть',
+    language: 'Язык интерфейса', russian: 'Русский', english: 'English',
+    listenButton: 'Кнопка «Слушать»', listenHint: 'Показывать ссылку на трек в Discord и предпросмотре.',
+    watchButton: 'Кнопка «Смотреть»', watchHint: 'Показывать ссылку на видео YouTube в Discord и предпросмотре.',
+    shareActify: 'Делиться Actify', shareHint: 'Показывать дополнительную кнопку Actify в активности Discord.',
+    pausedTrack: 'Показывать трек на паузе', pausedHint: 'Если выключено, активность исчезает из Discord при паузе.',
+    tray: 'Оставлять в трее при закрытии', trayHint: 'Синхронизация с Discord продолжает работать после закрытия окна.',
+    startup: 'Запускать вместе с Windows', startupHint: 'Запускать Actify автоматически после входа в Windows.',
+    blockedTitle: 'Исключения сайтов', blockedHint: 'Добавьте домены, активность с которых не нужно публиковать в Discord.',
+    domainPlaceholder: 'например, example.com', addSite: 'Добавить сайт', remove: 'Удалить',
+    realTime: 'Обновление в реальном времени', realTimeHint: 'Название, исполнитель, обложка и таймлайн поступают из системной медиасессии Windows.',
+    hideQuestion: 'Не показывать активность?', hideQuestionHint: 'Actify перестанет публиковать текущую активность в Discord.', cancel: 'Отмена', hideTrack: 'Скрыть этот трек', disableBrowser: 'Отключить браузер', exclude: 'Исключить',
+    toastEnabled: 'Настройка включена', toastDisabled: 'Настройка выключена', saveError: 'Не удалось изменить настройку',
+    platformChanged: 'Платформа', noSource: 'Источник не указан',
+  },
+  en: {
+    now: 'Now playing', platforms: 'Platforms', settings: 'Settings',
+    preview: 'Discord preview', profile: 'In profile', activity: 'In activity',
+    listen: 'Listen', watch: 'Watch', share: 'Actify',
+    track: 'Track', video: 'Video', media: 'Media', nothing: 'Nothing is playing',
+    emptyHint: 'Start a track or video in a supported app or browser — Actify will detect it automatically.',
+    platformsHint: 'Enable only the sources that should be published to Discord.',
+    settingsHint: 'Actify and media activity settings.', connected: 'connected', unavailable: 'unavailable',
+    presenceActive: 'Rich Presence active', waitingDiscord: 'Waiting for Discord',
+    unknownArtist: 'Unknown artist', noAlbum: 'No album specified',
+    enabled: 'Enabled', disabled: 'Disabled', playing: 'Playing now', paused: 'Paused',
+    hideActivity: 'Hide this activity',
+    updateTitle: 'Updates', updateSource: 'Update checks through GitHub', updateNotConfigured: 'The update source is not configured yet.',
+    check: 'Check', checkUpdates: 'Check for updates', installing: 'Installing…', checking: 'Checking…', currentVersion: 'You are up to date',
+    updateAvailable: 'Version available', updateUnavailable: 'Could not check for updates', updateLater: 'Later', openDownload: 'Open download', close: 'Close',
+    language: 'Interface language', russian: 'Русский', english: 'English',
+    listenButton: 'Listen button', listenHint: 'Show the track link in Discord and the preview.',
+    watchButton: 'Watch button', watchHint: 'Show the YouTube video link in Discord and the preview.',
+    shareActify: 'Share Actify', shareHint: 'Show an additional Actify button in Discord activity.',
+    pausedTrack: 'Show paused tracks', pausedHint: 'When disabled, activity disappears from Discord when playback is paused.',
+    tray: 'Keep running in the tray', trayHint: 'Discord synchronization continues after the window is closed.',
+    startup: 'Launch with Windows', startupHint: 'Start Actify automatically after signing in to Windows.',
+    blockedTitle: 'Blocked websites', blockedHint: 'Add domains whose activity should never be published to Discord.',
+    domainPlaceholder: 'for example, example.com', addSite: 'Add website', remove: 'Remove',
+    realTime: 'Real-time updates', realTimeHint: 'Title, artist, artwork, and timeline come from the Windows media session.',
+    hideQuestion: 'Hide this activity?', hideQuestionHint: 'Actify will stop publishing the current activity to Discord.', cancel: 'Cancel', hideTrack: 'Hide this track', disableBrowser: 'Disable browser', exclude: 'Exclude',
+    toastEnabled: 'Setting enabled', toastDisabled: 'Setting disabled', saveError: 'Could not change the setting',
+    platformChanged: 'Platform', noSource: 'No source specified',
+  },
+};
+
+const platformNames = {
+  'Браузер': { ru: 'Браузер', en: 'Browser' },
+  'Яндекс Музыка': { ru: 'Яндекс Музыка', en: 'Yandex Music' },
+  'Apple Music': { ru: 'Apple Music', en: 'Apple Music' },
+  SoundCloud: { ru: 'SoundCloud', en: 'SoundCloud' },
+  'YouTube Music': { ru: 'YouTube Music', en: 'YouTube Music' },
+  YouTube: { ru: 'YouTube', en: 'YouTube' },
+};
+
+function tx(locale, key) { return copy[locale]?.[key] || copy.en[key] || key; }
+function platformLabel(name, locale) { return platformNames[name]?.[locale] || name; }
+function systemLocale() { return String(navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en'; }
+
+function formatTime(value) {
+  const seconds = Math.max(0, Math.floor((value || 0) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function openUrl(url) {
+  if (!url) return;
+  if (window.shareMusic?.openUrl) window.shareMusic.openUrl(url);
+  else window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function Artwork({ art, title, className }) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => { setFailed(false); setAttempt(0); }, [art]);
+  if (!art || failed) return <div className={`${className} art-empty`} aria-label={title ? `Artwork unavailable: ${title}` : undefined} />;
+  const source = `${art}${art.includes('?') ? '&' : '?'}retry=${attempt}`;
+  return <img className={className} src={source} alt={title ? `Artwork: ${title}` : ''} onError={() => {
+    if (attempt < 3) window.setTimeout(() => setAttempt((value) => value + 1), 350);
+    else setFailed(true);
+  }} />;
+}
+
+function PlatformIcon({ platform }) {
+  const [failed, setFailed] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => { setFailed(false); setFallback(false); }, [platform?.iconUrl, platform?.fallbackIconUrl]);
+  const source = fallback ? platform?.fallbackIconUrl : (platform?.iconUrl || platform?.fallbackIconUrl);
+  if (!source || failed) return <span className="platform-icon platform-icon-empty" aria-hidden="true" />;
+  return <img className="platform-icon" src={source} alt="" onError={() => {
+    if (!fallback && platform?.fallbackIconUrl && source !== platform.fallbackIconUrl) setFallback(true);
+    else setFailed(true);
+  }} />;
+}
+
+function Progress({ track, progress, locale }) {
+  if (!track?.durationMs) return null;
+  const percent = Math.min(100, Math.max(0, (progress / track.durationMs) * 100));
+  return <div className="track-progress" aria-label={locale === 'ru' ? 'Прогресс воспроизведения' : 'Playback progress'}><div className="track-progress-bar"><span style={{ width: `${percent}%` }} /></div><div className="track-progress-time"><span>{formatTime(progress)}</span><span>{formatTime(track.durationMs)}</span></div></div>;
+}
+
+function DiscordPreview({ track, progress, locale, showListenButton, showWatchButton, shareActify }) {
+  if (!track) return null;
+  const isVideo = track.platform === 'YouTube';
+  const verb = isVideo ? (locale === 'ru' ? 'Смотрит' : 'Watching') : (locale === 'ru' ? 'Слушает' : 'Listening to');
+  const action = isVideo ? tx(locale, 'watch') : tx(locale, 'listen');
+  const showAction = isVideo ? showWatchButton : showListenButton;
+  return <section className="discord-preview-section">
+    <div className="preview-heading"><h3>{tx(locale, 'preview')}</h3><span>Rich Presence</span></div>
+    <div className="preview-variants">
+      <div className="preview-variant"><span className="preview-label">{tx(locale, 'profile')}</span><div className="discord-card profile-preview-card"><span className="discord-listening">{verb} {platformLabel(track.platform, locale)}</span><div className="discord-card-top"><Artwork className="discord-art" art={track.art} title={track.title} /><div className="discord-copy"><strong title={track.title}>{track.title}</strong><span className="discord-artist" title={track.artist}>{track.artist || tx(locale, 'unknownArtist')}</span>{!isVideo && <span className="discord-album" title={track.album}>{track.album || tx(locale, 'noAlbum')}</span>}<Progress track={track} progress={progress} locale={locale} /></div></div></div></div>
+      <div className="preview-variant"><span className="preview-label">{tx(locale, 'activity')}</span><div className="compact-discord-card"><span className="compact-eyebrow">{isVideo ? tx(locale, 'video') : tx(locale, 'track')}</span><div className="compact-track"><Artwork className="compact-art" art={track.art} title={track.title} /><div><strong title={track.platform}>{platformLabel(track.platform, locale)}</strong><span title={track.title}>{track.title}</span><span title={track.artist}>{track.artist || tx(locale, 'unknownArtist')}</span></div></div>{showAction && track.url && <button className="preview-listen" onClick={() => openUrl(track.url)}>{action}</button>}{shareActify && <button className="preview-listen preview-share" onClick={() => openUrl('https://www.google.com/')}>{tx(locale, 'share')}</button>}</div></div>
+    </div>
+  </section>;
+}
+
+function App() {
+  const [locale, setLocale] = useState(systemLocale());
+  const [activeNav, setActiveNav] = useState('now');
+  const [track, setTrack] = useState(null);
+  const [discordConnected, setDiscordConnected] = useState(false);
+  const [platforms, setPlatforms] = useState(platformDefaults);
+  const [enabled, setEnabled] = useState({});
+  const [preferences, setPreferences] = useState({ showListenButton: true, showWatchButton: true, showPausedTrack: false, shareActify: true, minimizeToTray: true, launchAtStartup: false, autoCheckUpdates: true, includeBetaUpdates: true, blockedDomains: [] });
+  const [progress, setProgress] = useState(0);
+  const [toast, setToast] = useState('');
+  const [hideDialog, setHideDialog] = useState(false);
+  const [domainDraft, setDomainDraft] = useState('');
+  const [updateInfo, setUpdateInfo] = useState({ version: '0.1.0-beta.1', sourceConfigured: true });
+  const [updateResult, setUpdateResult] = useState(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const currentPlatform = useMemo(() => track ? platforms.find((item) => item.name === track.platform) || null : null, [platforms, track]);
+  const nav = [['now', ListMusic], ['platforms', Music2], ['settings', Settings]];
+
+  useEffect(() => {
+    const loadPlatforms = () => window.shareMusic?.getPlatforms?.().then((result) => {
+      if (Array.isArray(result)) setPlatforms(result.map((item) => ({ ...platformDefaults.find((fallback) => fallback.key === item.key), ...item })));
+    }).catch(() => {});
+    window.shareMusic?.getCurrentTrack?.().then((current) => setTrack(current || null));
+    window.shareMusic?.getConfig?.().then((config) => {
+      setEnabled(config?.platformsEnabled || {});
+      if (config?.language === 'ru' || config?.language === 'en') setLocale(config.language);
+      const nextPreferences = { showListenButton: config?.showListenButton !== false, showWatchButton: config?.showWatchButton !== false, showPausedTrack: config?.showPausedTrack === true, shareActify: config?.shareActify !== false, minimizeToTray: config?.minimizeToTray !== false, launchAtStartup: config?.launchAtStartup === true, autoCheckUpdates: config?.autoCheckUpdates !== false, includeBetaUpdates: config?.includeBetaUpdates !== false, blockedDomains: Array.isArray(config?.blockedDomains) ? config.blockedDomains : [] };
+      setPreferences(nextPreferences);
+      if (nextPreferences.autoCheckUpdates) window.shareMusic?.checkForUpdates?.().then((result) => { if (result?.status === 'available') setUpdateResult(result); }).catch(() => {});
+    });
+    window.shareMusic?.getUpdateInfo?.().then((info) => info && setUpdateInfo(info));
+    window.shareMusic?.getDiscordStatus?.().then((status) => setDiscordConnected(Boolean(status?.connected)));
+    loadPlatforms();
+    const refreshTimer = window.setInterval(loadPlatforms, 30 * 1000);
+    const unsubscribeTrack = window.shareMusic?.onTrackUpdate?.((current) => setTrack(current || null));
+    const unsubscribeDiscord = window.shareMusic?.onDiscordStatus?.((status) => setDiscordConnected(Boolean(status?.connected)));
+    window.shareMusic?.connectDiscord?.().then((status) => setDiscordConnected(Boolean(status?.connected))).catch(() => setDiscordConnected(false));
+    return () => { window.clearInterval(refreshTimer); unsubscribeTrack?.(); unsubscribeDiscord?.(); };
+  }, []);
+
+  useEffect(() => {
+    const sourcePosition = track?.positionMs ?? 0;
+    setProgress(sourcePosition);
+    if (!track?.durationMs || track?.paused) return undefined;
+    const capturedAt = Date.now();
+    const timer = window.setInterval(() => setProgress(Math.min(track.durationMs, sourcePosition + Date.now() - capturedAt)), 250);
+    return () => window.clearInterval(timer);
+  }, [track?.positionMs, track?.durationMs, track?.title, track?.artist, track?.paused]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeNav]);
+
+  async function changeLocale(nextLocale) {
+    setLocale(nextLocale);
+    await window.shareMusic?.saveConfig?.({ language: nextLocale });
+  }
+
+  async function togglePlatform(platform) {
+    const next = enabled[platform.name] === false;
+    setEnabled((current) => ({ ...current, [platform.name]: next }));
+    try {
+      await window.shareMusic?.setPlatformEnabled?.(platform.name, next);
+      setToast(`${platformLabel(platform.name, locale)}: ${next ? tx(locale, 'enabled').toLowerCase() : tx(locale, 'disabled').toLowerCase()}`);
+    } catch {
+      setEnabled((current) => ({ ...current, [platform.name]: !next }));
+      setToast(tx(locale, 'saveError'));
+    }
+  }
+
+  async function togglePreference(key) {
+    const next = !preferences[key];
+    setPreferences((current) => ({ ...current, [key]: next }));
+    try { await window.shareMusic?.saveConfig?.({ [key]: next }); setToast(next ? tx(locale, 'toastEnabled') : tx(locale, 'toastDisabled')); }
+    catch { setPreferences((current) => ({ ...current, [key]: !next })); setToast(tx(locale, 'saveError')); }
+  }
+
+  async function addBlockedDomain(event) {
+    event.preventDefault();
+    const domain = domainDraft.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    if (!domain) return;
+    const blockedDomains = [...new Set([...preferences.blockedDomains, domain])];
+    setPreferences((current) => ({ ...current, blockedDomains }));
+    setDomainDraft('');
+    await window.shareMusic?.saveConfig?.({ blockedDomains });
+  }
+
+  async function removeBlockedDomain(domain) {
+    const blockedDomains = preferences.blockedDomains.filter((item) => item !== domain);
+    setPreferences((current) => ({ ...current, blockedDomains }));
+    await window.shareMusic?.saveConfig?.({ blockedDomains });
+  }
+
+  async function hideActivity(scope) {
+    const config = await window.shareMusic?.hideActivity?.(scope);
+    if (config) { setEnabled(config.platformsEnabled || {}); setPreferences((current) => ({ ...current, blockedDomains: config.blockedDomains || current.blockedDomains })); }
+    setHideDialog(false);
+    setToast(tx(locale, 'hideActivity'));
+  }
+
+  async function checkForUpdates() {
+    setCheckingUpdates(true);
+    try {
+      const result = await window.shareMusic?.checkForUpdates?.();
+      setUpdateResult(result || { status: 'error' });
+    } catch {
+      setUpdateResult({ status: 'error' });
+    } finally { setCheckingUpdates(false); }
+  }
+
+  function platformState(platform) {
+    if (enabled[platform.name] === false) return 'disabled';
+    if (track?.platform === platform.name) return track.paused ? 'paused' : 'playing';
+    return 'enabled';
+  }
+
+  const isEmpty = !track;
+  const isVideo = track?.platform === 'YouTube';
+  const mediaType = isVideo ? tx(locale, 'video') : track?.platform ? tx(locale, 'track') : tx(locale, 'media');
+  const pageTitle = activeNav === 'now' ? tx(locale, 'now') : activeNav === 'platforms' ? tx(locale, 'platforms') : tx(locale, 'settings');
+  const pageHint = activeNav === 'now' ? '' : activeNav === 'platforms' ? tx(locale, 'platformsHint') : tx(locale, 'settingsHint');
+  const stateLabel = (state) => state === 'disabled' ? tx(locale, 'disabled') : state === 'playing' ? tx(locale, 'playing') : state === 'paused' ? tx(locale, 'paused') : tx(locale, 'enabled');
+
+  return <div className="app-shell">
+    <header className="window-bar"><div className="window-brand"><img className="brand-mark" src={actifyLogo} alt="Actify" /><span>Actify</span></div><div className="window-controls"><button aria-label="Minimize" onClick={() => window.shareMusic?.windowMinimize?.()}>−</button><button className="window-close" aria-label="Close" onClick={() => window.shareMusic?.windowClose?.()}>×</button></div></header>
+    <div className="app-body">
+      <aside className="sidebar"><nav aria-label="Main navigation">{nav.map(([key, Icon]) => <button key={key} className={`nav-item ${activeNav === key ? 'is-active' : ''}`} onClick={() => setActiveNav(key)}><Icon size={19} /><span>{tx(locale, key)}</span></button>)}</nav><div className="discord-status"><span className={`status-dot ${discordConnected ? 'is-online' : ''}`} /><div><strong>Discord {discordConnected ? tx(locale, 'connected') : tx(locale, 'unavailable')}</strong><span>{discordConnected ? tx(locale, 'presenceActive') : tx(locale, 'waitingDiscord')}</span></div></div></aside>
+      <main className="main-content"><div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageHint}</p></div></div>
+        <div className="page-stage" key={activeNav}>
+          {activeNav === 'now' && (isEmpty ? <section className="empty-state"><span className="empty-orb"><Music2 size={25} /></span><h2>{tx(locale, 'nothing')}</h2><p>{tx(locale, 'emptyHint')}</p></section> : <><section className="now-playing"><Artwork className="album-art" art={track.art} title={track.title} /><div className="track-meta"><span className="eyebrow">{mediaType}</span><h2 title={track.title}>{track.title}</h2><p className="artist" title={track.artist}>{track.artist || tx(locale, 'unknownArtist')}</p>{!isVideo && <p className="album" title={track.album}>{track.album || tx(locale, 'noAlbum')}</p>}<div className="platform-line"><PlatformIcon platform={currentPlatform} /><span>{platformLabel(track.platform, locale)}</span></div><Progress track={track} progress={progress} locale={locale} /></div></section><button className="hide-activity-button" onClick={() => setHideDialog(true)}><EyeOff size={15} />{tx(locale, 'hideActivity')}</button><DiscordPreview track={track} progress={progress} locale={locale} showListenButton={preferences.showListenButton} showWatchButton={preferences.showWatchButton} shareActify={preferences.shareActify} /></>) }
+          {activeNav === 'platforms' && <section className="platforms-page"><div className="platform-list">{platforms.map((platform) => { const state = platformState(platform); return <div className={`platform-row ${state === 'disabled' ? 'is-disabled' : ''}`} key={platform.key}><button className="toggle-hitbox" aria-label={`${platformLabel(platform.name, locale)}: ${stateLabel(state)}`} onClick={() => togglePlatform(platform)}><span className={`toggle ${state !== 'disabled' ? 'is-on' : ''}`}><span /></span></button><PlatformIcon platform={platform} /><div className="platform-copy"><strong>{platformLabel(platform.name, locale)}</strong><span className={state === 'playing' ? 'is-playing' : ''}>{stateLabel(state)}</span></div>{platform.homeUrl && <button className="platform-open" aria-label={`${locale === 'ru' ? 'Открыть' : 'Open'} ${platformLabel(platform.name, locale)}`} onClick={() => openUrl(platform.homeUrl)}><ExternalLink size={16} /></button>}</div>; })}</div></section>}
+          {activeNav === 'settings' && <section className="settings-section">
+             <section className="update-card update-card-priority"><div><strong>{tx(locale, 'updateTitle')} · Actify {updateInfo.version}</strong><small>{updateInfo.sourceConfigured ? tx(locale, 'updateSource') : tx(locale, 'updateNotConfigured')}</small></div><button className="update-check-button" onClick={checkForUpdates} disabled={checkingUpdates || applyingUpdate}>{checkingUpdates ? tx(locale, 'checking') : tx(locale, 'checkUpdates')}</button></section>
+             <button className="settings-switch-card" onClick={() => togglePreference('autoCheckUpdates')}><span className={`toggle ${preferences.autoCheckUpdates ? 'is-on' : ''}`}><span /></span><span><strong>{locale === 'ru' ? 'Проверять обновления автоматически' : 'Check for updates automatically'}</strong><small>{locale === 'ru' ? 'Проверять новую версию при запуске Actify.' : 'Check for a new version when Actify starts.'}</small></span></button>
+             <button className="settings-switch-card" onClick={() => togglePreference('includeBetaUpdates')}><span className={`toggle ${preferences.includeBetaUpdates ? 'is-on' : ''}`}><span /></span><span><strong>{locale === 'ru' ? 'Получать beta-версии' : 'Include beta versions'}</strong><small>{locale === 'ru' ? 'Стабильные версии также будут предлагаться.' : 'Stable versions will still be offered.'}</small></span></button>
+             <div className="settings-switch-card language-card"><span><strong>{tx(locale, 'language')}</strong><small>{locale === 'ru' ? tx(locale, 'russian') : tx(locale, 'english')}</small></span><select value={locale} onChange={(event) => changeLocale(event.target.value)} aria-label={tx(locale, 'language')}><option value="ru">{tx(locale, 'russian')}</option><option value="en">{tx(locale, 'english')}</option></select></div>
+            {[[`showListenButton`, 'listenButton', 'listenHint'], [`showWatchButton`, 'watchButton', 'watchHint'], [`shareActify`, 'shareActify', 'shareHint'], [`showPausedTrack`, 'pausedTrack', 'pausedHint'], [`minimizeToTray`, 'tray', 'trayHint'], [`launchAtStartup`, 'startup', 'startupHint']].map(([key, title, hint]) => <button className="settings-switch-card" key={key} onClick={() => togglePreference(key)}><span className={`toggle ${preferences[key] ? 'is-on' : ''}`}><span /></span><span><strong>{tx(locale, title)}</strong><small>{tx(locale, hint)}</small></span></button>)}
+            <form className="blocked-sites" onSubmit={addBlockedDomain}><div><strong>{tx(locale, 'blockedTitle')}</strong><small>{tx(locale, 'blockedHint')}</small></div><div className="blocked-sites-entry"><input value={domainDraft} onChange={(event) => setDomainDraft(event.target.value)} placeholder={tx(locale, 'domainPlaceholder')} aria-label={tx(locale, 'blockedTitle')} /><button type="submit" aria-label={tx(locale, 'addSite')}><Plus size={16} /></button></div>{preferences.blockedDomains.length > 0 && <div className="blocked-domain-list">{preferences.blockedDomains.map((domain) => <span key={domain}>{domain}<button type="button" aria-label={`${tx(locale, 'remove')} ${domain}`} onClick={() => removeBlockedDomain(domain)}><Trash2 size={13} /></button></span>)}</div>}</form>
+          </section>}
+        </div>{toast && <div className="toast" role="status">{toast}</div>}
+      </main>
+    </div>
+    {hideDialog && <div className="modal-backdrop" role="presentation"><div className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="hide-activity-title"><EyeOff size={20} /><h2 id="hide-activity-title">{tx(locale, 'hideQuestion')}</h2><p>{tx(locale, 'hideQuestionHint')}</p><div className="modal-actions"><button className="modal-secondary" onClick={() => setHideDialog(false)}>{tx(locale, 'cancel')}</button><button className="modal-danger" onClick={() => hideActivity('track')}>{tx(locale, 'hideTrack')}</button>{track?.platform === 'Браузер' && <button className="modal-danger" onClick={() => hideActivity('platform')}>{tx(locale, 'disableBrowser')}</button>}{track?.site && <button className="modal-danger" onClick={() => hideActivity('site')}>{tx(locale, 'exclude')} {track.site}</button>}</div></div></div>}
+    {updateResult?.status === 'available' && <div className="modal-backdrop"><div className="confirm-modal update-modal" role="dialog" aria-modal="true"><h2>{tx(locale, 'updateAvailable')} {updateResult.latestVersion}</h2><div className="update-notes">{updateResult.notes || tx(locale, 'updateNotConfigured')}</div><div className="modal-actions"><button className="modal-secondary" onClick={() => setUpdateResult(null)}>{tx(locale, 'updateLater')}</button><button className="modal-danger" disabled={applyingUpdate} onClick={async () => { setApplyingUpdate(true); try { const result = await window.shareMusic?.applyUpdate?.(updateResult); if (result?.status !== 'started') openUrl(updateResult.url); } catch { openUrl(updateResult.url); } finally { setApplyingUpdate(false); } }}>{applyingUpdate ? tx(locale, 'installing') : tx(locale, 'openDownload')}</button></div></div></div>}
+    {updateResult && updateResult.status !== 'available' && <div className="modal-backdrop"><div className="confirm-modal" role="dialog" aria-modal="true"><h2>{updateResult.status === 'up-to-date' ? tx(locale, 'currentVersion') : tx(locale, 'updateUnavailable')}</h2><div className="modal-actions"><button className="modal-secondary" onClick={() => setUpdateResult(null)}>{tx(locale, 'close')}</button></div></div></div>}
+  </div>;
+}
+
+createRoot(document.getElementById('root')).render(<App />);

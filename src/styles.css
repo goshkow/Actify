@@ -1,0 +1,134 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root { font-family: 'Inter', system-ui, sans-serif; color: #f2f3f5; background: transparent; font-synthesis: none; }
+* { box-sizing: border-box; user-select: none; }
+input, textarea { user-select: text; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+#root { width: 100%; height: 100%; overflow: hidden; padding: 8px; background: transparent; }
+body { margin: 0; min-width: 0; }
+button { border: 0; color: inherit; font: inherit; cursor: pointer; }
+
+.app-shell { width: 100%; height: 100%; overflow: hidden; border: 1px solid #2b3038; border-radius: 18px; background: #101216; box-shadow: 0 3px 9px #0006; }
+.window-bar { height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 7px; border-bottom: 1px solid #282d35; background: #121419; -webkit-app-region: drag; }
+.window-brand { display: flex; align-items: center; gap: 4px; color: #f1f2f4; font-size: 15px; font-weight: 700; }.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 7px; color: #15161a; background: #f06b61; }
+.window-controls { display: flex; gap: 4px; -webkit-app-region: no-drag; }.window-controls button { display: grid; width: 29px; height: 24px; place-items: center; border-radius: 6px; background: transparent; color: #a3a9b4; font-size: 18px; line-height: 1; transition: background .16s ease, color .16s ease; }.window-controls button:hover { color: #fff; background: #292e36; }.window-controls .window-close:hover { background: #c64d55; }
+
+.app-body { display: grid; grid-template-columns: 176px minmax(0, 1fr) 232px; height: calc(100% - 46px); min-height: 0; }
+.sidebar { display: flex; min-height: 0; flex-direction: column; overflow: hidden; padding: 19px 10px 13px; border-right: 1px solid #282d35; background: #111318; }.brand-block { display: flex; align-items: center; gap: 9px; padding: 0 6px 24px; font-size: 16px; }.brand-orb { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 14px; color: #121419; background: #f06b61; }.sidebar nav { display: grid; gap: 5px; }.nav-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 9px; border-radius: 9px; background: transparent; color: #a7adb8; text-align: left; font-size: 12px; font-weight: 700; transition: color .16s ease, background .16s ease, transform .16s ease; }.nav-item:hover { color: #f6f7f8; background: #1c2027; transform: translateX(2px); }.nav-item.is-active { color: #fff; background: #272c35; box-shadow: inset 3px 0 #f06b61; }
+.discord-status { display: flex; align-items: flex-start; gap: 8px; margin-top: auto; padding: 11px 9px; border: 1px solid #303640; border-radius: 10px; background: #171a20; }.discord-status strong, .discord-status span { display: block; }.discord-status strong { margin-bottom: 4px; font-size: 10px; }.discord-status span:last-child { color: #858b96; font-size: 9px; }.status-dot { width: 8px; height: 8px; flex: 0 0 auto; margin-top: 3px; border-radius: 50%; background: #707784; }.status-dot.is-online { background: #54d27a; box-shadow: 0 0 0 3px #54d27a1c; }
+
+.main-content { min-width: 0; min-height: 0; overflow-y: auto; padding: 25px 25px 28px; scrollbar-width: thin; scrollbar-color: #2b303a transparent; }.main-content::-webkit-scrollbar { width: 5px; }.main-content::-webkit-scrollbar-track { background: transparent; }.main-content::-webkit-scrollbar-thumb { border-radius: 999px; background: #292e38; }.main-content::-webkit-scrollbar-thumb:hover { background: #3a414d; }.page-heading { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 23px; }.page-heading h1 { margin: 0; font-size: 25px; letter-spacing: -1.1px; }.page-heading p { margin: 7px 0 0; color: #8d94a0; font-size: 11px; line-height: 1.45; }.icon-button { display: grid; place-items: center; padding: 1px; color: #7f8794; background: transparent; transition: color .16s ease, transform .16s ease; }.icon-button:hover { color: #fff; transform: rotate(10deg); }.page-stage { animation: page-in .24s ease both; } @keyframes page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+.now-playing { display: flex; align-items: center; gap: 19px; min-height: 204px; padding-bottom: 23px; border-bottom: 1px solid #292e36; }.album-art, .art-empty { width: 168px; height: 168px; flex: 0 0 auto; border-radius: 13px; object-fit: cover; }.album-art { background: #222731; box-shadow: 0 16px 28px #0008; }.art-empty { background: #252a32; }.track-meta { min-width: 0; }.eyebrow { display: block; margin-bottom: 10px; color: #777f8b; font-size: 8px; font-weight: 800; letter-spacing: 1.25px; text-transform: uppercase; }.track-meta h2 { overflow: hidden; margin: 0 0 5px; font-size: 25px; letter-spacing: -.8px; text-overflow: ellipsis; white-space: nowrap; }.artist { overflow: hidden; margin: 0 0 14px; color: #a4aab4; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }.platform-line { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #d1d5db; font-size: 11px; }.platform-icon { width: 29px; height: 29px; flex: 0 0 auto; border-radius: 9px; object-fit: cover; background: #2c323c; }.platform-icon-empty { display: inline-block; background: #3a404a; }.track-progress { width: min(235px, 100%); margin: -3px 0 15px; }.track-progress-bar { height: 4px; overflow: hidden; border-radius: 99px; background: #353b46; }.track-progress-bar span { display: block; height: 100%; border-radius: inherit; background: #b7bdc7; transition: width .25s linear; }.track-progress-time { display: flex; justify-content: space-between; margin-top: 5px; color: #7b838f; font-size: 9px; }.listen-button, .preview-listen { display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #3c434e; border-radius: 8px; background: #2a3039; font-size: 11px; font-weight: 800; transition: background .16s ease, border-color .16s ease, transform .16s ease; }.listen-button { padding: 9px 18px; }.listen-button:hover, .preview-listen:hover { border-color: #505865; background: #343b46; transform: translateY(-1px); }
+.empty-state { display: grid; justify-items: start; align-content: center; min-height: 255px; padding: 28px 0; border-bottom: 1px solid #292e36; }.empty-orb { display: grid; width: 48px; height: 48px; place-items: center; margin-bottom: 16px; border: 1px solid #353c47; border-radius: 15px; color: #8d95a1; background: #1a1e25; }.empty-state h2 { margin: 0 0 7px; font-size: 20px; letter-spacing: -.5px; }.empty-state p { max-width: 330px; margin: 0; color: #8b929d; font-size: 11px; line-height: 1.6; }
+
+.platform-list { overflow: hidden; border: 1px solid #303640; border-radius: 11px; }.platform-row { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 9px 10px; border-bottom: 1px solid #2b3039; background: #171a20; transition: background .16s ease, opacity .16s ease; }.platform-row:last-child { border-bottom: 0; }.platform-row:hover { background: #1d2129; }.platform-row.is-disabled { opacity: .52; }.toggle-hitbox { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: transparent; }.toggle-hitbox:hover { background: #282e37; }.toggle { display: flex; align-items: center; width: 28px; height: 16px; padding: 2px; border-radius: 99px; background: #535b68; transition: background .18s ease; }.toggle span { display: block; width: 12px; height: 12px; border-radius: 50%; background: #dfe2e6; transform: translateX(0); transition: transform .18s ease, background .18s ease; }.toggle.is-on { background: #f06b61; }.toggle.is-on span { background: #fff; transform: translateX(12px); }.platform-copy { display: grid; min-width: 0; gap: 2px; }.platform-copy strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }.platform-copy span { color: #858d99; font-size: 9px; }.platform-copy .is-playing { color: #58d47f; }.platform-open { display: grid; width: 29px; height: 29px; place-items: center; margin-left: auto; border-radius: 7px; color: #89919d; background: transparent; transition: color .16s ease, background .16s ease; }.platform-open:hover { color: #fff; background: #2c323c; }
+
+.settings-section { display: grid; gap: 10px; }.settings-card { display: flex; gap: 10px; padding: 14px; border: 1px solid #303640; border-radius: 10px; background: #171a20; }.settings-card > svg { flex: 0 0 auto; color: #8d95a1; }.settings-card strong, .settings-card span { display: block; }.settings-card strong { margin-bottom: 4px; font-size: 11px; }.settings-card span { color: #858d99; font-size: 10px; line-height: 1.5; }.toast { position: fixed; bottom: 18px; left: 50%; z-index: 5; padding: 9px 13px; border: 1px solid #3b424e; border-radius: 8px; background: #242a33; box-shadow: 0 10px 24px #0007; color: #eef0f2; font-size: 10px; transform: translateX(-50%); animation: toast-in .2s ease both; } @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 5px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.preview-panel { min-width: 0; overflow: hidden; padding: 28px 18px; border-left: 1px solid #282d35; background: #111318; }.preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 7px; }.preview-heading h3 { margin: 0; font-size: 13px; }.preview-heading span { color: #78808d; font-size: 8px; letter-spacing: .8px; text-transform: uppercase; }.discord-card { margin-top: 20px; padding: 12px; border: 1px solid #3a414c; border-radius: 11px; background: #181b21; }.discord-card-top { display: flex; align-items: center; gap: 10px; margin-bottom: 13px; }.discord-art { width: 57px; height: 57px; flex: 0 0 auto; border-radius: 7px; object-fit: cover; }.discord-card-top strong, .discord-card-top span { display: block; }.discord-card-top strong { overflow: hidden; margin-bottom: 4px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }.discord-card-top span { overflow: hidden; color: #a0a6b0; font-size: 9px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }.preview-listen { width: 100%; padding: 8px; }.preview-foot { display: flex; align-items: flex-start; gap: 7px; margin-top: 16px; color: #8a929d; font-size: 9px; line-height: 1.5; }.preview-foot svg { flex: 0 0 auto; margin-top: 1px; color: #f06b61; }.preview-empty { display: grid; justify-items: start; gap: 12px; margin-top: 20px; }.preview-empty-art { display: block; width: 57px; height: 57px; border-radius: 8px; background: #292f38; }.preview-empty p { max-width: 160px; margin: 0; color: #858d99; font-size: 10px; line-height: 1.55; }
+
+@media (max-width: 760px) { .app-body { grid-template-columns: 64px minmax(0, 1fr); }.sidebar { padding-left: 7px; padding-right: 7px; }.brand-block { justify-content: center; padding-left: 0; padding-right: 0; }.brand-block strong, .nav-item span, .discord-status div { display: none; }.nav-item { justify-content: center; padding: 10px 0; }.discord-status { justify-content: center; padding: 10px 5px; }.main-content { padding-left: 20px; padding-right: 20px; } }
+
+/* Финальные правила окна и страниц. Оставлены отдельным слоем, чтобы не было фона за скруглением. */
+.app-shell { border-radius: 18px; box-shadow: 0 3px 9px #0006; }
+.app-body { grid-template-columns: 176px minmax(0, 1fr); }
+.platform-icon { border-radius: 0; object-fit: contain; background: transparent; }
+.platform-icon-empty { border-radius: 9px; background: #3a404a; }
+.toggle { position: relative; display: block; width: 30px; height: 16px; padding: 0; }
+.toggle span { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; }
+.toggle.is-on { background: #52d273; }
+.toggle.is-on span { transform: translateX(14px); }
+.discord-preview-section { margin-top: 23px; padding-top: 20px; border-top: 1px solid #292e36; }
+.discord-preview-section .preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.discord-preview-section .preview-heading h3 { margin: 0; font-size: 14px; }
+.discord-preview-section .preview-heading span { color: #78808d; font-size: 8px; letter-spacing: .8px; text-transform: uppercase; }
+.discord-preview-section .discord-card { width: min(420px, 100%); margin-top: 14px; padding: 13px; }
+.discord-preview-section .discord-art { width: 64px; height: 64px; }
+.discord-preview-section .track-progress { width: 100%; margin: 0 0 11px; }
+.now-playing .track-meta { flex: 1 1 0; min-width: 0; }
+.discord-card-top > div { min-width: 0; flex: 1 1 0; }
+.discord-card-top strong, .discord-card-top span, .platform-copy strong, .platform-copy span { max-width: 100%; }
+.now-playing { border-bottom: 0; }
+.discord-preview-section { margin-top: 24px; }
+.discord-preview-section { padding-top: 0; border-top: 0; }
+.discord-preview-section .discord-card { width: min(360px, 100%) !important; max-width: 360px; }
+.discord-preview-section .discord-card-top { align-items: center; }
+.discord-preview-section .discord-art { width: 72px !important; height: 72px !important; min-width: 72px; min-height: 72px; aspect-ratio: 1 / 1; flex: 0 0 72px; }
+.album { overflow: hidden; margin: -9px 0 14px; color: #737b87; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.discord-copy .discord-artist { color: #b7bec8; font-size: 10px; }
+.discord-copy .discord-album { color: #7d8591; font-size: 9px; }
+.preview-variants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.preview-variant { min-width: 0; }
+.preview-label { display: block; margin-bottom: 7px; color: #7d8591; font-size: 9px; font-weight: 700; letter-spacing: .55px; text-transform: uppercase; }
+.discord-preview-section .discord-card { width: 100% !important; max-width: none; margin-top: 0; }
+.discord-listening, .compact-eyebrow { display: block; margin-bottom: 9px; color: #c7cbd2; font-size: 9px; font-weight: 700; }
+.profile-preview-card .discord-art { width: 58px !important; height: 58px !important; min-width: 58px; min-height: 58px; flex-basis: 58px; }
+.profile-preview-card .discord-card-top { margin-bottom: 10px; }
+.compact-discord-card { padding: 13px; border: 1px solid #3a414c; border-radius: 11px; background: #181b21; }
+.compact-track { display: flex; min-width: 0; align-items: center; gap: 9px; margin-bottom: 12px; }
+.compact-art { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 6px; object-fit: cover; }
+.compact-track > div { min-width: 0; }.compact-track strong, .compact-track span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.compact-track strong { margin-bottom: 3px; font-size: 10px; }.compact-track span { color: #a0a6b0; font-size: 8px; line-height: 1.45; }
+.compact-discord-card .preview-listen { padding: 8px; }
+.compact-discord-card .preview-listen { border-color: #6570f6; background: #5865f2; color: #fff; }
+.compact-discord-card .preview-listen:hover { border-color: #7580ff; background: #6570f6; }
+.settings-switch-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: 1px solid #303640; border-radius: 10px; background: #171a20; text-align: left; transition: background .16s ease, border-color .16s ease; }
+.settings-switch-card:hover { border-color: #454d59; background: #1c2027; }
+.settings-switch-card > span:last-child { min-width: 0; }
+.settings-switch-card strong, .settings-switch-card small { display: block; }
+.settings-switch-card strong { margin-bottom: 4px; font-size: 11px; }
+.settings-switch-card small { color: #858d99; font-size: 10px; line-height: 1.5; }
+/* Профиль Discord: крупная квадратная обложка и та же вертикальная иерархия. */
+.profile-preview-card { overflow: hidden; border-color: #44374f; border-radius: 12px; background: linear-gradient(120deg, #2a2033 0%, #251d2d 100%); }
+.profile-preview-card .discord-listening { color: #d8ccd8; }
+.profile-preview-card .discord-card-top { gap: 12px; margin-bottom: 10px; }
+.profile-preview-card .discord-art { width: 98px !important; height: 98px !important; min-width: 98px; min-height: 98px; flex-basis: 98px; border-radius: 12px; }
+.profile-preview-card .discord-copy strong { margin-bottom: 2px; color: #f4eff6; font-size: 12px; }
+.profile-preview-card .discord-copy .discord-artist { color: #eee7ef; font-size: 10px; font-weight: 700; }
+.profile-preview-card .discord-copy .discord-album { color: #d1c7d5; font-size: 10px; font-weight: 700; }
+.profile-preview-card .track-progress-bar { background: #594d60; }
+.profile-preview-card .track-progress-bar span { background: #f0dcef; }
+.profile-preview-card .track-progress-time { color: #f0e4ef; font-weight: 700; }
+/* Профиль Discord: таймлайн относится к текстовой колонке, а не ко всей карточке. */
+.toggle-hitbox:hover { background: transparent; }
+.profile-preview-card { border-color: #3a414c; background: #181b21; }
+.profile-preview-card .discord-listening { color: #c7cbd2; }
+.profile-preview-card .discord-copy { display: flex; min-width: 0; flex: 1 1 0; flex-direction: column; }
+.profile-preview-card .discord-copy strong { color: #f2f3f5; }
+.profile-preview-card .discord-copy .discord-artist { color: #d3d7de; }
+.profile-preview-card .discord-copy .discord-album { color: #a0a6b0; }
+.profile-preview-card .discord-copy .track-progress { width: 100%; margin: 8px 0 0; }
+.profile-preview-card .track-progress-bar { height: 3px; background: #484f5b; }
+.profile-preview-card .track-progress-bar span { background: #d8dce3; }
+.profile-preview-card .track-progress-time { color: #d8dce3; }
+/* Actify identity and compact navigation. */
+.window-brand { gap: 4px; color: #f3f4f6; font-size: 15px; }
+.window-bar { height: 46px; }
+.app-body { height: calc(100% - 46px); }
+.window-brand .brand-mark { display: block; width: 34px; height: 34px; border-radius: 0; background: transparent; object-fit: contain; }
+.sidebar { padding-top: 15px; }
+.sidebar .brand-block { display: none; }
+.nav-item.is-active { box-shadow: inset 3px 0 #b47ad2; }
+.toggle.is-on { background: #b47ad2; }
+.toggle-hitbox:hover { background: transparent; }
+.empty-state { border-bottom: 0; }
+.compact-eyebrow { margin-bottom: 11px; font-size: 11px; }
+.compact-track { gap: 11px; margin-bottom: 13px; }
+.compact-art { width: 50px; height: 50px; flex-basis: 50px; }
+.compact-track strong { margin-bottom: 4px; font-size: 12px; }
+.compact-track span { font-size: 10px; line-height: 1.5; }
+.preview-listen { font-size: 12px; }
+.preview-share { margin-top: 7px; border-color: #4a4054 !important; background: #292431 !important; }
+.hide-activity-button { display: inline-flex; align-items: center; gap: 7px; margin: 2px 0 0; padding: 7px 0; color: #9ca3af; background: transparent; font-size: 10px; font-weight: 700; transition: color .16s ease; }
+.hide-activity-button:hover { color: #e4c4e9; }
+.blocked-sites { display: grid; gap: 10px; padding: 14px; border: 1px solid #303640; border-radius: 10px; background: #171a20; }
+.blocked-sites strong, .blocked-sites small { display: block; }.blocked-sites strong { margin-bottom: 4px; font-size: 11px; }.blocked-sites small { color: #858d99; font-size: 10px; line-height: 1.5; }
+.blocked-sites-entry { display: flex; gap: 8px; }.blocked-sites-entry input { min-width: 0; flex: 1; padding: 9px 10px; border: 1px solid #363d48; border-radius: 8px; outline: 0; color: #eef0f3; background: #111419; font: inherit; font-size: 10px; }.blocked-sites-entry input:focus { border-color: #b47ad2; }.blocked-sites-entry button { display: grid; width: 34px; place-items: center; border-radius: 8px; color: #fff; background: #b47ad2; }.blocked-domain-list { display: flex; flex-wrap: wrap; gap: 6px; }.blocked-domain-list > span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid #383e49; border-radius: 7px; color: #bdc3cd; background: #111419; font-size: 9px; }.blocked-domain-list button { display: grid; padding: 0; color: #8f97a4; background: transparent; }.blocked-domain-list button:hover { color: #fff; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: #080a0db8; }.confirm-modal { width: min(350px, 100%); padding: 20px; border: 1px solid #414854; border-radius: 14px; background: #181b21; box-shadow: 0 24px 60px #0009; }.confirm-modal > svg { color: #c593d7; }.confirm-modal h2 { margin: 10px 0 7px; font-size: 17px; }.confirm-modal p { margin: 0 0 17px; color: #969eaa; font-size: 11px; line-height: 1.55; }.modal-actions { display: flex; flex-wrap: wrap; gap: 7px; }.modal-actions button { padding: 8px 10px; border: 1px solid #3b424d; border-radius: 8px; font-size: 10px; font-weight: 800; }.modal-secondary { background: #252b34; }.modal-danger { background: #3a293c; color: #f2d9f2; }.modal-danger:hover { background: #513755; }
+.update-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid #3b3545; border-radius: 10px; background: linear-gradient(115deg, #1b1822, #171a20); }.update-card strong, .update-card small { display: block; }.update-card strong { margin-bottom: 4px; font-size: 12px; }.update-card small { color: #969da8; font-size: 9px; line-height: 1.45; }.update-check-button { flex: 0 0 auto; padding: 8px 11px; border: 1px solid #554360; border-radius: 8px; background: #30263a; color: #f2e8f4; font-size: 10px; font-weight: 800; }.update-check-button:disabled { opacity: .55; cursor: wait; }.update-notes { max-height: 180px; overflow: auto; margin: 12px 0 17px; padding: 10px; border: 1px solid #323842; border-radius: 8px; color: #c6cad1; background: #111419; font-size: 10px; line-height: 1.55; white-space: pre-wrap; }
+@media (max-width: 620px) { .preview-variants { grid-template-columns: 1fr; } }
+.language-card { cursor: default; justify-content: space-between; }
+.language-card:hover { border-color: #303640; background: #171a20; }
+.language-card select { min-width: 118px; padding: 7px 28px 7px 9px; border: 1px solid #3b424d; border-radius: 8px; outline: 0; color: #eef0f3; background: #252a33; font: inherit; font-size: 10px; cursor: pointer; }
+.language-card select:focus { border-color: #b47ad2; box-shadow: 0 0 0 2px #b47ad233; }
+.update-card-priority { margin-bottom: 10px; }

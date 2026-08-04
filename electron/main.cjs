@@ -1,0 +1,783 @@
+const { app, BrowserWindow, Menu, Tray, ipcMain, shell, net } = require('electron');
+const { spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+app.setName('Actify');
+
+let rpcClient = null;
+let mainWindow = null;
+let mediaBridge = null;
+let currentTrack = null;
+let artServer = null;
+let artUrl = null;
+let discordRetryTimer = null;
+let soundCloudClientIdPromise = null;
+let lastPresenceAt = 0;
+let lastPresenceTrackKey = '';
+let lastPresenceSignature = '';
+let lastObservedPositionMs = null;
+let lastObservedPositionAt = 0;
+let activeDiscordClientId = null;
+let discordConnectPromise = null;
+let discordStatus = { connected: false, clientId: null };
+let pausedClearTimer = null;
+let tray = null;
+let isQuitting = false;
+const metadataRetryTimers = new Map();
+const artDirectory = path.join(app.getPath('userData'), 'art');
+const configPath = path.join(app.getPath('userData'), 'config.json');
+const debugLogPath = path.join(app.getPath('userData'), 'actify-debug.log');
+const CONFIG_DEFAULTS = Object.freeze({
+  platformsEnabled: {},
+  showListenButton: true,
+  showWatchButton: true,
+  showPausedTrack: false,
+  shareActify: true,
+  minimizeToTray: true,
+  launchAtStartup: false,
+  autoCheckUpdates: true,
+  includeBetaUpdates: app.getVersion().includes('-beta'),
+  updateRepository: 'goshkow/Actify',
+  language: null,
+  blockedDomains: [],
+  hiddenActivities: [],
+});
+
+function debugLog(stage, data = {}) {
+  try {
+    const record = { at: new Date().toISOString(), stage, ...data };
+    fs.appendFileSync(debugLogPath, `${JSON.stringify(record)}\n`, 'utf8');
+  } catch { /* logging must never affect playback */ }
+}
+
+function formatPresenceTime(milliseconds) {
+  const seconds = Math.max(0, Math.floor((milliseconds || 0) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+const DEFAULT_DISCORD_CLIENT_IDS = Object.freeze({
+  'Браузер': '1534004712423030904',
+  'Яндекс Музыка': '1534005166599176202',
+  'Apple Music': '1534005775993798817',
+  SoundCloud: '1534006054495453226',
+  'YouTube Music': '1534006353062924330',
+  YouTube: '1534046787969486918',
+  'Медиаплеер': '1534004712423030904',
+});
+
+const PLATFORM_DEFINITIONS = Object.freeze([
+  { key: 'browser', name: 'Браузер', clientId: DEFAULT_DISCORD_CLIENT_IDS['Браузер'], homeUrl: null },
+  { key: 'yandex', name: 'Яндекс Музыка', clientId: DEFAULT_DISCORD_CLIENT_IDS['Яндекс Музыка'], homeUrl: 'https://music.yandex.ru/' },
+  { key: 'apple', name: 'Apple Music', clientId: DEFAULT_DISCORD_CLIENT_IDS['Apple Music'], homeUrl: 'https://music.apple.com/' },
+  { key: 'soundcloud', name: 'SoundCloud', clientId: DEFAULT_DISCORD_CLIENT_IDS.SoundCloud, homeUrl: 'https://soundcloud.com/' },
+  { key: 'youtube', name: 'YouTube Music', clientId: DEFAULT_DISCORD_CLIENT_IDS['YouTube Music'], homeUrl: 'https://music.youtube.com/' },
+  { key: 'youtube-video', name: 'YouTube', clientId: DEFAULT_DISCORD_CLIENT_IDS.YouTube, homeUrl: 'https://www.youtube.com/' },
+]);
+
+function platformEnabled(platform) {
+  const enabled = readConfig().platformsEnabled;
+  return !enabled || enabled[platform] !== false;
+}
+
+function isSupportedPlatform(platform) {
+  return PLATFORM_DEFINITIONS.some((item) => item.name === platform);
+}
+
+function activityKey(track) {
+  return `${track.platform}\u0000${track.title}\u0000${track.artist}`;
+}
+
+function domainMatches(site, blockedDomains) {
+  const value = String(site || '').toLowerCase().replace(/^www\./, '');
+  return value && blockedDomains.some((domain) => value === domain || value.endsWith(`.${domain}`));
+}
+
+function trackIsHidden(track) {
+  const config = readConfig();
+  return config.hiddenActivities.includes(activityKey(track)) || domainMatches(track.site, config.blockedDomains);
+}
+
+function shouldShowListenButton() {
+  return readConfig().showListenButton !== false;
+}
+
+function shouldShowWatchButton() {
+  return readConfig().showWatchButton !== false;
+}
+
+function shouldShowPausedTrack() {
+  return readConfig().showPausedTrack === true;
+}
+
+function shouldShareActify() {
+  return readConfig().shareActify !== false;
+}
+
+function compareVersions(left, right) {
+  const parse = (value) => {
+    const [core, prerelease = ''] = String(value || '').replace(/^v/, '').split('-', 2);
+    return { core: core.split('.').map((item) => Number(item) || 0), prerelease: prerelease.split('.').filter(Boolean) };
+  };
+  const a = parse(left); const b = parse(right);
+  for (let index = 0; index < Math.max(a.core.length, b.core.length); index += 1) {
+    if ((a.core[index] || 0) !== (b.core[index] || 0)) return (a.core[index] || 0) - (b.core[index] || 0);
+  }
+  if (!a.prerelease.length && b.prerelease.length) return 1;
+  if (a.prerelease.length && !b.prerelease.length) return -1;
+  for (let index = 0; index < Math.max(a.prerelease.length, b.prerelease.length); index += 1) {
+    const leftPart = a.prerelease[index]; const rightPart = b.prerelease[index];
+    if (leftPart == null) return -1;
+    if (rightPart == null) return 1;
+    const leftNumber = /^\d+$/.test(leftPart); const rightNumber = /^\d+$/.test(rightPart);
+    if (leftNumber && rightNumber && Number(leftPart) !== Number(rightPart)) return Number(leftPart) - Number(rightPart);
+    if (leftNumber !== rightNumber) return leftNumber ? -1 : 1;
+    if (leftPart !== rightPart) return leftPart.localeCompare(rightPart);
+  }
+  return 0;
+}
+
+async function checkForUpdates() {
+  const config = readConfig();
+  const repository = String(config.updateRepository || process.env.ACTIFY_UPDATE_REPOSITORY || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+  if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) return { status: 'unconfigured', version: app.getVersion() };
+  const response = await networkFetch(`https://api.github.com/repos/${repository}/releases`);
+  const releases = await response.json();
+  const candidates = releases.filter((release) => !release.draft && (config.includeBetaUpdates || !release.prerelease));
+  const newest = candidates.sort((a, b) => compareVersions(b.tag_name, a.tag_name))[0];
+  if (!newest || compareVersions(newest.tag_name, app.getVersion()) <= 0) return { status: 'up-to-date', version: app.getVersion() };
+  const setupAsset = newest.assets?.find((asset) => /-Setup\.exe$/i.test(asset.name));
+  const portableAsset = newest.assets?.find((asset) => /portable\.zip$/i.test(asset.name));
+  return { status: 'available', version: app.getVersion(), latestVersion: newest.tag_name, notes: newest.body || '', url: newest.html_url, assetUrl: setupAsset?.browser_download_url || null, portableUrl: portableAsset?.browser_download_url || null, prerelease: Boolean(newest.prerelease) };
+}
+
+async function applyUpdate(_event, update = {}) {
+  if (!app.isPackaged) return { status: 'unavailable', reason: 'development' };
+  const assetUrl = String(update.assetUrl || '').trim();
+  if (!/^https:\/\/(?:github\.com|objects\.githubusercontent\.com)\//i.test(assetUrl)) return { status: 'error', reason: 'invalid_asset_url' };
+  const response = await networkFetch(assetUrl, { headers: { Accept: 'application/octet-stream' } });
+  const installerPath = path.join(app.getPath('temp'), `Actify-${String(update.latestVersion || app.getVersion()).replace(/[^\w.-]/g, '_')}-Setup.exe`);
+  fs.writeFileSync(installerPath, Buffer.from(await response.arrayBuffer()));
+  debugLog('update.downloaded', { version: update.latestVersion, path: installerPath });
+  isQuitting = true;
+  spawn(installerPath, ['--updated'], { detached: true, windowsHide: false, stdio: 'ignore' }).unref();
+  setTimeout(() => app.quit(), 250);
+  return { status: 'started' };
+}
+
+function publishDiscordStatus(nextStatus) {
+  discordStatus = nextStatus;
+  mainWindow?.webContents.send('discord:status', discordStatus);
+}
+
+async function networkFetch(url, options) {
+  const response = await net.fetch(url, options);
+  if (!response.ok) throw new Error(`Network request failed: ${response.status}`);
+  return response;
+}
+
+async function fetchPlatformApplications() {
+  return Promise.all(PLATFORM_DEFINITIONS.map(async (platform) => {
+    try {
+      const response = await networkFetch(`https://discord.com/api/v10/applications/${platform.clientId}/rpc`);
+      const application = await response.json();
+      const remoteIconUrl = application.icon
+        ? `https://cdn.discordapp.com/app-icons/${platform.clientId}/${application.icon}.png?size=128`
+        : null;
+      let iconUrl = remoteIconUrl;
+      if (remoteIconUrl) {
+        try {
+          const iconResponse = await networkFetch(remoteIconUrl);
+          const bytes = Buffer.from(await iconResponse.arrayBuffer());
+          const contentType = iconResponse.headers.get('content-type') || 'image/png';
+          iconUrl = `data:${contentType};base64,${bytes.toString('base64')}`;
+        } catch (error) { debugLog('platform.icon_download_error', { platform: platform.name, error: String(error) }); }
+      }
+      debugLog('platform.icon_loaded', { platform: platform.name, cached: iconUrl?.startsWith('data:') || false });
+      return { ...platform, iconUrl, applicationName: application.name || platform.name };
+    } catch {
+      return { ...platform, iconUrl: null, applicationName: platform.name };
+    }
+  }));
+}
+
+function readConfig() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    return {
+      ...CONFIG_DEFAULTS,
+      ...saved,
+      updateRepository: saved.updateRepository || CONFIG_DEFAULTS.updateRepository,
+      platformsEnabled: saved.platformsEnabled || {},
+      blockedDomains: Array.isArray(saved.blockedDomains) ? saved.blockedDomains : [],
+      hiddenActivities: Array.isArray(saved.hiddenActivities) ? saved.hiddenActivities : [],
+    };
+  } catch { return { ...CONFIG_DEFAULTS, platformsEnabled: {}, blockedDomains: [], hiddenActivities: [] }; }
+}
+
+function writeConfig(config) {
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+}
+
+function applyLoginItemSetting(enabled) {
+  app.setLoginItemSettings({ openAtLogin: Boolean(enabled), path: process.execPath });
+}
+
+function appIconPath() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'activify.ico') : path.join(__dirname, '..', 'activify.ico');
+}
+
+function showMainWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createTray() {
+  tray?.destroy();
+  tray = new Tray(appIconPath());
+  tray.setToolTip('Actify');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Открыть Actify', click: showMainWindow },
+    { type: 'separator' },
+    { label: 'Выйти', click: () => { isQuitting = true; app.quit(); } },
+  ]));
+  tray.on('click', showMainWindow);
+}
+
+function migrateShareMusicData() {
+  const legacyDirectory = path.join(app.getPath('appData'), 'sharemusic');
+  try {
+    if (!fs.existsSync(configPath) && fs.existsSync(path.join(legacyDirectory, 'config.json'))) {
+      fs.mkdirSync(path.dirname(configPath), { recursive: true });
+      fs.copyFileSync(path.join(legacyDirectory, 'config.json'), configPath);
+    }
+    const legacyArtDirectory = path.join(legacyDirectory, 'art');
+    if (!fs.existsSync(artDirectory) && fs.existsSync(legacyArtDirectory)) fs.cpSync(legacyArtDirectory, artDirectory, { recursive: true });
+  } catch (error) { debugLog('migration.error', { error: String(error) }); }
+}
+
+function discordClientIdFor(platform = currentTrack?.platform) {
+  return DEFAULT_DISCORD_CLIENT_IDS[platform] ||
+    DEFAULT_DISCORD_CLIENT_IDS['Браузер'];
+}
+
+function startArtServer() {
+  fs.mkdirSync(artDirectory, { recursive: true });
+  artServer = http.createServer((request, response) => {
+    if (new URL(request.url || '/', 'http://127.0.0.1').pathname !== '/current-art.jpg') {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const imagePath = path.join(artDirectory, 'current-art.jpg');
+    if (!fs.existsSync(imagePath)) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' });
+    fs.createReadStream(imagePath).pipe(response);
+  });
+  return new Promise((resolve) => {
+    artServer.once('listening', () => {
+      artUrl = `http://127.0.0.1:${artServer.address().port}/current-art.jpg`;
+      resolve();
+    });
+    artServer.listen(0, '127.0.0.1');
+  });
+}
+
+function localArtUrl() {
+  const imagePath = path.join(artDirectory, 'current-art.jpg');
+  if (!artUrl || !fs.existsSync(imagePath)) return null;
+  const version = fs.statSync(imagePath).mtimeMs;
+  return `${artUrl}?v=${version}`;
+}
+
+function helperPath() {
+  if (app.isPackaged) return path.join(process.resourcesPath, 'media-bridge', 'ShareMusic.MediaBridge.exe');
+  const candidates = [
+    path.join(__dirname, '..', 'media-bridge', 'bin', 'Release', 'net8.0-windows10.0.22621.0', 'win-x64', 'publish', 'ShareMusic.MediaBridge.exe'),
+    path.join(__dirname, 'resources', 'media-bridge', 'ShareMusic.MediaBridge.exe'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0];
+}
+
+async function getSoundCloudClientId() {
+  if (!soundCloudClientIdPromise) {
+    soundCloudClientIdPromise = (async () => {
+      const html = await (await networkFetch('https://soundcloud.com')).text();
+      const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)/g)].map((match) => new URL(match[1], 'https://soundcloud.com').href);
+      for (const scriptUrl of scripts.slice(-20)) {
+        const script = await (await networkFetch(scriptUrl)).text();
+        const match = script.match(/client[_-]?id[^A-Za-z0-9_-]{0,10}([A-Za-z0-9_-]{20,})/i);
+        if (match?.[1]) return match[1];
+      }
+      return null;
+    })().catch(() => null);
+  }
+  return soundCloudClientIdPromise;
+}
+
+async function resolveAppleMusicWebSearch(track) {
+  const term = encodeURIComponent(`${track.title} ${track.artist}`);
+  const html = await (await networkFetch(`https://music.apple.com/ru/search?term=${term}`)).text();
+  const match = html.match(/href="(https:\/\/music\.apple\.com\/ru\/album\/[^"?]+\/\d+\?i=\d+)"[\s\S]{0,5000}?srcset="(https:[^"\s,]+?\.jpg)[^"\r\n]*"/i);
+  if (!match) return null;
+  const url = match[1].replace(/&amp;/g, '&');
+  const baseArtUrl = match[2].replace(/&amp;/g, '&');
+  const art = normalizeAppleArtworkUrl(baseArtUrl);
+  const albumMatch = url.match(/\/album\/([^/]+)\//i);
+  return { url, art, album: albumMatch ? decodeURIComponent(albumMatch[1]).replace(/-/g, ' ') : null };
+}
+
+function normalizeAppleArtworkUrl(value) {
+  const url = String(value || '').trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  // Apple sometimes returns a bare `cover.jpg` URL. It is not a usable image
+  // endpoint by itself and responds with 404; the size suffix is required.
+  if (/\/\d+x\d+bb(?:-[^/]+)?\.(?:jpg|jpeg|png|webp)$/i.test(url)) {
+    return url.replace(/\/\d+x\d+bb(?:-[^/]+)?\.(jpg|jpeg|png|webp)$/i, '/600x600bb.$1');
+  }
+  if (/\.(?:jpg|jpeg|png|webp)$/i.test(url)) return `${url}/600x600bb.jpg`;
+  return url;
+}
+
+function normalizedMetadata(value) {
+  return String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function startMediaBridge() {
+  const executable = helperPath();
+  if (!fs.existsSync(executable)) return;
+  mediaBridge = spawn(executable, [artDirectory], { windowsHide: true });
+  let buffer = '';
+  mediaBridge.stdout.on('data', (chunk) => {
+    buffer += chunk.toString();
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try {
+        const track = JSON.parse(line);
+        debugLog('bridge.track', track ? { title: track.title, artist: track.artist, platform: track.platform, source: track.source, positionMs: track.positionMs, durationMs: track.durationMs } : { empty: true });
+        handleTrack(track);
+      } catch (error) { debugLog('bridge.parse_error', { error: String(error) }); }
+    }
+  });
+  mediaBridge.on('error', () => { mediaBridge = null; });
+}
+
+async function resolveTrackInfo(track) {
+  const query = encodeURIComponent(`${track.title} ${track.artist}`);
+  const info = { url: null, art: null, album: null };
+  try {
+    if (track.platform === 'Яндекс Музыка') {
+      const result = await (await networkFetch(`https://api.music.yandex.net/search?text=${query}&type=track&page=0`)).json();
+      const hit = result.result?.tracks?.results?.[0];
+      const album = hit?.albums?.[0];
+      if (album?.title) info.album = album.title;
+      if (hit?.coverUri) info.art = `https://${hit.coverUri.replace('%%', '600x600')}`;
+      if (hit?.id && album?.id) {
+        info.url = album.trackCount > 1
+          ? `https://music.yandex.ru/album/${album.id}`
+          : `https://music.yandex.ru/album/${album.id}/track/${hit.id}`;
+        return info;
+      }
+    }
+    if (track.platform === 'Apple Music') {
+      const result = await (await networkFetch(`https://itunes.apple.com/search?term=${query}&entity=song&limit=10`)).json();
+      const wantedTitle = normalizedMetadata(track.title);
+      const wantedArtist = normalizedMetadata(track.artist).split(' ')[0];
+      const hit = result.results?.find((item) => normalizedMetadata(item.trackName) === wantedTitle && normalizedMetadata(item.artistName).includes(wantedArtist));
+      if (hit?.collectionName) info.album = hit.collectionName;
+      if (hit?.artworkUrl100) info.art = normalizeAppleArtworkUrl(hit.artworkUrl100);
+      if (hit?.trackViewUrl) {
+        info.url = hit.trackCount > 1 ? (hit.collectionViewUrl || hit.trackViewUrl) : hit.trackViewUrl;
+        return info;
+      }
+      const fallback = await resolveAppleMusicWebSearch(track);
+      if (fallback) return { ...info, ...fallback };
+    }
+    if (track.platform === 'YouTube Music' || track.platform === 'YouTube') {
+      const html = await (await networkFetch(`https://www.youtube.com/results?search_query=${query}`)).text();
+      const hit = html.match(/"videoRenderer":\{"videoId":"([^"]+)"/);
+      if (hit?.[1]) {
+        info.url = track.platform === 'YouTube Music'
+          ? `https://music.youtube.com/watch?v=${hit[1]}`
+          : `https://www.youtube.com/watch?v=${hit[1]}`;
+        info.art = `https://i.ytimg.com/vi/${hit[1]}/hqdefault.jpg`;
+        return info;
+      }
+    }
+    if (track.platform === 'SoundCloud') {
+      const clientId = await getSoundCloudClientId();
+      if (clientId) {
+        const result = await (await networkFetch(`https://api-v2.soundcloud.com/search/tracks?q=${query}&limit=1&client_id=${clientId}`)).json();
+        const hit = result.collection?.[0];
+        if (hit?.publisher_metadata?.album_title || hit?.display_name) info.album = hit.publisher_metadata?.album_title || hit.display_name;
+        if (hit?.artwork_url) info.art = hit.artwork_url.replace('-large', '-t500x500');
+        if (hit?.permalink_url) {
+          info.url = hit.permalink_url;
+          return info;
+        }
+      }
+    }
+  } catch (error) { debugLog('metadata.provider_error', { platform: track.platform, title: track.title, error: String(error) }); }
+  const targets = {
+    'Яндекс Музыка': `https://music.yandex.ru/search?text=${query}`,
+    'SoundCloud': `https://soundcloud.com/search?q=${query}`,
+    'YouTube Music': `https://music.youtube.com/search?q=${query}`,
+    YouTube: `https://www.youtube.com/results?search_query=${query}`,
+    'Браузер': `https://www.google.com/search?q=${query}`,
+    'Медиаплеер': `https://www.google.com/search?q=${query}`,
+  };
+  info.url = targets[track.platform] || targets['Медиаплеер'];
+  return info;
+}
+
+function resolveAndApplyTrackMetadata(track, trackKey, attempt = 0) {
+  return resolveTrackInfo(track).then((resolved) => {
+    const actualKey = currentTrack && `${currentTrack.title}\u0000${currentTrack.artist}\u0000${currentTrack.platform}`;
+    if (actualKey !== trackKey) return;
+    currentTrack = {
+      ...currentTrack,
+      album: currentTrack.album || resolved.album || undefined,
+      art: localArtUrl() || resolved.art || currentTrack.art || undefined,
+      discordArt: resolved.art || currentTrack.discordArt || undefined,
+      url: resolved.url || currentTrack.url,
+    };
+    debugLog('metadata.resolved', { title: track.title, platform: track.platform, attempt, publicArt: Boolean(resolved.art), url: Boolean(resolved.url) });
+    mainWindow?.webContents.send('track:update', currentTrack);
+    if (rpcClient && currentTrack.durationMs > 0 && platformEnabled(currentTrack.platform)) {
+      if (currentTrack.paused && !shouldShowPausedTrack()) {
+        lastPresenceSignature = '';
+        rpcClient.clearActivity().catch(() => {});
+        debugLog('discord.metadata_clear_paused_by_preference', { title: currentTrack.title, platform: currentTrack.platform });
+      } else {
+        setPresence(null, currentTrack).catch(() => {});
+      }
+    }
+    if (!currentTrack.discordArt && attempt < 3) {
+      const delay = [2000, 5000, 15000][attempt];
+      clearTimeout(metadataRetryTimers.get(trackKey));
+      metadataRetryTimers.set(trackKey, setTimeout(() => resolveAndApplyTrackMetadata(track, trackKey, attempt + 1), delay));
+      debugLog('metadata.retry_scheduled', { title: track.title, attempt: attempt + 1, delay });
+    }
+  }).catch((error) => debugLog('metadata.unhandled_error', { title: track.title, attempt, error: String(error) }));
+}
+
+async function handleTrack(track) {
+  if (!track) {
+    clearTimeout(pausedClearTimer);
+    pausedClearTimer = null;
+    currentTrack = null;
+    mainWindow?.webContents.send('track:update', null);
+    lastPresenceAt = 0;
+    lastPresenceTrackKey = '';
+    lastPresenceSignature = '';
+    lastObservedPositionMs = null;
+    lastObservedPositionAt = 0;
+    if (rpcClient) await rpcClient.clearActivity().catch(() => {});
+    return;
+  }
+  if (!isSupportedPlatform(track.platform)) {
+    debugLog('track.ignored_unsupported_source', { title: track.title, platform: track.platform, source: track.source });
+    await handleTrack(null);
+    return;
+  }
+  const sameTrack = currentTrack && currentTrack.title === track.title && currentTrack.artist === track.artist && currentTrack.platform === track.platform;
+  const browserName = PLATFORM_DEFINITIONS.find((item) => item.key === 'browser').name;
+  const isBrowserDowngrade = currentTrack && track.platform === browserName && currentTrack.platform !== browserName &&
+    currentTrack.title === track.title && currentTrack.artist === track.artist;
+  if (isBrowserDowngrade) {
+    // Chrome sometimes loses the tab title for a polling cycle. Keep a verified
+    // music platform rather than publishing a second, generic browser activity.
+    currentTrack = {
+      ...currentTrack,
+      positionMs: track.positionMs,
+      durationMs: track.durationMs,
+      paused: Boolean(track.paused),
+      site: track.site || currentTrack.site,
+      art: localArtUrl() || currentTrack.art || undefined,
+    };
+    debugLog('track.browser_downgrade_ignored', { title: track.title, platform: currentTrack.platform });
+  } else if (sameTrack) currentTrack = {
+    ...currentTrack,
+    positionMs: track.positionMs,
+    durationMs: track.durationMs,
+    paused: Boolean(track.paused),
+    site: track.site || currentTrack.site,
+    album: track.album || currentTrack.album,
+    art: localArtUrl() || currentTrack.art || undefined,
+  };
+  else {
+    currentTrack = {
+      ...track,
+      paused: Boolean(track.paused),
+      album: track.album || undefined,
+      art: localArtUrl() || undefined,
+      discordArt: undefined,
+      url: undefined,
+    };
+    const trackKey = `${track.title}\u0000${track.artist}\u0000${track.platform}`;
+    debugLog('track.changed', { title: track.title, artist: track.artist, platform: track.platform });
+    resolveAndApplyTrackMetadata(track, trackKey);
+  }
+  const observedAt = Date.now();
+  if (lastObservedPositionMs !== null && !currentTrack.paused && !track.paused) {
+    const expectedPosition = lastObservedPositionMs + (observedAt - lastObservedPositionAt);
+    const drift = Math.abs(track.positionMs - expectedPosition);
+    if (drift > 1500) {
+      lastPresenceSignature = '';
+      debugLog('track.seek_detected', { title: currentTrack.title, fromMs: lastObservedPositionMs, toMs: track.positionMs, driftMs: Math.round(drift) });
+    }
+  }
+  lastObservedPositionMs = track.positionMs;
+  lastObservedPositionAt = observedAt;
+  clearTimeout(pausedClearTimer);
+  pausedClearTimer = null;
+  if (currentTrack.paused) {
+    const pausedKey = `${currentTrack.title}\u0000${currentTrack.artist}\u0000${currentTrack.platform}`;
+    pausedClearTimer = setTimeout(() => {
+      const actualKey = currentTrack && `${currentTrack.title}\u0000${currentTrack.artist}\u0000${currentTrack.platform}`;
+      if (actualKey === pausedKey && currentTrack?.paused) handleTrack(null).catch(() => {});
+    }, 60_000);
+  }
+  mainWindow?.webContents.send('track:update', currentTrack);
+  if (!platformEnabled(currentTrack.platform) || trackIsHidden(currentTrack)) {
+    if (rpcClient) await rpcClient.clearActivity().catch(() => {});
+    debugLog('discord.cleared_by_filter', { title: currentTrack.title, platform: currentTrack.platform, hidden: trackIsHidden(currentTrack) });
+    return;
+  }
+  if (currentTrack.paused && !shouldShowPausedTrack()) {
+    lastPresenceSignature = '';
+    if (rpcClient) await rpcClient.clearActivity().catch(() => {});
+    debugLog('discord.cleared_paused_by_preference', { title: currentTrack.title, platform: currentTrack.platform });
+    return;
+  }
+  const desiredClientId = discordClientIdFor(currentTrack.platform);
+  if (!rpcClient || activeDiscordClientId !== desiredClientId) await connectDiscord(desiredClientId).catch(() => {});
+  if (rpcClient && currentTrack.durationMs > 0) await setPresence(null, currentTrack).catch(() => {});
+}
+
+function connectDiscord(clientIdOverride) {
+  if (discordConnectPromise) return discordConnectPromise;
+  discordConnectPromise = connectDiscordInner(clientIdOverride).finally(() => {
+    discordConnectPromise = null;
+  });
+  return discordConnectPromise;
+}
+
+async function connectDiscordInner(clientIdOverride) {
+  const clientId = clientIdOverride || discordClientIdFor();
+  try {
+    if (rpcClient && activeDiscordClientId === clientId) {
+      if (currentTrack?.durationMs > 0 && (!currentTrack.paused || shouldShowPausedTrack())) await setPresence(null, currentTrack).catch(() => {});
+      return { connected: true };
+    }
+    if (rpcClient) {
+      await rpcClient.clearActivity().catch(() => {});
+      await rpcClient.destroy().catch(() => {});
+    }
+    rpcClient = null;
+    activeDiscordClientId = null;
+    const DiscordRPC = require('discord-rpc');
+    rpcClient = new DiscordRPC.Client({ transport: 'ipc' });
+    const activeClient = rpcClient;
+    activeClient.on('error', () => {
+      if (rpcClient === activeClient) {
+        rpcClient = null;
+        activeDiscordClientId = null;
+        publishDiscordStatus({ connected: false, clientId: null });
+      }
+    });
+    activeClient.on('disconnected', () => {
+      if (rpcClient === activeClient) {
+        rpcClient = null;
+        activeDiscordClientId = null;
+        publishDiscordStatus({ connected: false, clientId: null });
+      }
+    });
+    await rpcClient.login({ clientId });
+    activeDiscordClientId = clientId;
+    publishDiscordStatus({ connected: true, clientId });
+    lastPresenceAt = 0;
+    lastPresenceSignature = '';
+    if (currentTrack?.durationMs > 0 && (!currentTrack.paused || shouldShowPausedTrack())) await setPresence(null, currentTrack).catch(() => {});
+    return { connected: true };
+  } catch (error) {
+    rpcClient = null;
+    activeDiscordClientId = null;
+    publishDiscordStatus({ connected: false, clientId: null });
+    return { connected: false, reason: 'Discord не запущен или недоступен' };
+  }
+}
+
+async function setPresence(_event, payload) {
+  if (!rpcClient) return { connected: false };
+  const trackKey = `${payload.title}\u0000${payload.artist}\u0000${payload.platform}`;
+  const positionMs = payload.positionMs || payload.progressMs || 0;
+  const durationMs = payload.durationMs || 0;
+  const signature = [trackKey, payload.album || '', payload.discordArt || '', payload.url || '', Boolean(payload.paused), durationMs].join('\u0000');
+  // Timestamps progress in the Discord client themselves. Re-sending each media
+  // poll only spends the 5 updates / 20 seconds RPC allowance and delays changes.
+  if (signature === lastPresenceSignature) return { connected: true };
+  const startTimestamp = Date.now() - positionMs;
+  // When setting RPC, send the public image URL itself. Discord uses an `mp:`
+  // prefix only when it later exposes the proxied asset through Gateway events.
+  const externalArt = payload.discordArt && /^https?:\/\//i.test(payload.discordArt)
+    ? payload.discordArt
+    : undefined;
+  const assets = externalArt ? {
+    large_image: externalArt,
+    large_text: payload.album || payload.title,
+  } : undefined;
+  debugLog('discord.dispatch', { title: payload.title, platform: payload.platform, positionMs, durationMs, paused: Boolean(payload.paused), publicArt: Boolean(externalArt) });
+  try {
+    await rpcClient.request('SET_ACTIVITY', {
+      pid: process.pid,
+      activity: {
+        type: payload.platform === 'YouTube' ? 3 : 2,
+        details: payload.title,
+        state: payload.paused
+          ? `${payload.artist || 'Неизвестный исполнитель'} · На паузе · ${formatPresenceTime(positionMs)} / ${formatPresenceTime(durationMs)}`
+          : (payload.artist || 'Неизвестный исполнитель'),
+        ...(assets ? { assets } : {}),
+        ...(() => {
+          const buttons = [];
+          if ((payload.platform === 'YouTube' ? shouldShowWatchButton() : shouldShowListenButton()) && payload.url) {
+            buttons.push({ label: payload.platform === 'YouTube' ? 'Смотреть' : 'Слушать', url: payload.url });
+          }
+          if (shouldShareActify()) buttons.push({ label: 'Actify', url: 'https://www.google.com/' });
+          return buttons.length ? { buttons } : {};
+        })(),
+        ...(payload.paused
+          ? { timestamps: {} }
+          : (durationMs > positionMs ? { timestamps: { start: startTimestamp, end: startTimestamp + durationMs } } : { timestamps: {} })),
+        instance: false,
+      },
+    });
+  } catch (error) {
+    debugLog('discord.dispatch_error', { title: payload.title, error: String(error) });
+    throw error;
+  }
+  debugLog('discord.ack', { title: payload.title });
+  lastPresenceAt = Date.now();
+  lastPresenceTrackKey = trackKey;
+  lastPresenceSignature = signature;
+  return { connected: true };
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 774,
+    height: 472,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    icon: appIconPath(),
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
+  });
+  mainWindow.setMenuBarVisibility(false);
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && readConfig().minimizeToTray) {
+      event.preventDefault();
+      mainWindow.hide();
+      debugLog('window.hidden_to_tray');
+    }
+  });
+  if (app.isPackaged) mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  else mainWindow.loadURL('http://127.0.0.1:5173');
+}
+
+app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
+  ipcMain.handle('discord:connect', connectDiscord);
+  ipcMain.handle('config:get', () => readConfig());
+  ipcMain.handle('platforms:get', fetchPlatformApplications);
+  ipcMain.handle('platforms:setEnabled', async (_event, platform, enabled) => {
+    const config = readConfig();
+    config.platformsEnabled = { ...(config.platformsEnabled || {}), [platform]: Boolean(enabled) };
+    writeConfig(config);
+    if (!enabled && currentTrack?.platform === platform && rpcClient) await rpcClient.clearActivity().catch(() => {});
+    if (enabled && currentTrack?.platform === platform) await handleTrack(currentTrack);
+    return { platformsEnabled: config.platformsEnabled, connected: Boolean(rpcClient) };
+  });
+  ipcMain.handle('config:save', async (_event, patch = {}) => {
+    const config = { ...readConfig(), ...(patch || {}) };
+    if (patch.blockedDomains) config.blockedDomains = [...new Set(patch.blockedDomains.map((item) => String(item).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]).filter(Boolean))];
+    writeConfig(config);
+    if (Object.prototype.hasOwnProperty.call(patch, 'launchAtStartup')) applyLoginItemSetting(config.launchAtStartup);
+    if (currentTrack) {
+      lastPresenceSignature = '';
+      if (currentTrack.paused && !shouldShowPausedTrack()) {
+        if (rpcClient) await rpcClient.clearActivity().catch(() => {});
+      } else if (rpcClient && platformEnabled(currentTrack.platform) && !trackIsHidden(currentTrack)) {
+        await setPresence(null, currentTrack).catch(() => {});
+      }
+    }
+    return config;
+  });
+  ipcMain.handle('activity:hide', async (_event, scope) => {
+    if (!currentTrack) return readConfig();
+    const config = readConfig();
+    if (scope === 'platform') {
+      config.platformsEnabled = { ...config.platformsEnabled, [currentTrack.platform]: false };
+    } else if (scope === 'site' && currentTrack.site) {
+      const site = String(currentTrack.site).toLowerCase().replace(/^www\./, '');
+      config.blockedDomains = [...new Set([...config.blockedDomains, site])];
+    } else {
+      config.hiddenActivities = [...new Set([...config.hiddenActivities, activityKey(currentTrack)])];
+    }
+    writeConfig(config);
+    lastPresenceSignature = '';
+    if (rpcClient) await rpcClient.clearActivity().catch(() => {});
+    mainWindow?.webContents.send('track:update', { ...currentTrack, hidden: true });
+    debugLog('activity.hidden', { scope, title: currentTrack.title, platform: currentTrack.platform, site: currentTrack.site });
+    return config;
+  });
+  ipcMain.handle('discord:setPresence', setPresence);
+  ipcMain.handle('track:getCurrent', () => currentTrack);
+  ipcMain.handle('discord:status', () => discordStatus);
+  ipcMain.handle('update:check', async () => {
+    try { return await checkForUpdates(); }
+    catch (error) { debugLog('update.check_error', { error: String(error) }); return { status: 'error', version: app.getVersion() }; }
+  });
+  ipcMain.handle('update:apply', applyUpdate);
+  ipcMain.handle('update:info', () => ({ version: app.getVersion(), sourceConfigured: Boolean(readConfig().updateRepository || process.env.ACTIFY_UPDATE_REPOSITORY) }));
+  ipcMain.handle('open:url', (_event, url) => shell.openExternal(url));
+  ipcMain.on('window:minimize', () => mainWindow?.minimize());
+  ipcMain.on('window:close', () => mainWindow?.close());
+  migrateShareMusicData();
+  await startArtServer();
+  createWindow();
+  createTray();
+  applyLoginItemSetting(readConfig().launchAtStartup);
+  startMediaBridge();
+  discordRetryTimer = setInterval(() => {
+    if (!rpcClient) connectDiscord().catch(() => {});
+  }, 15000);
+});
+
+app.on('window-all-closed', () => {
+  // The tray keeps the background synchronisation alive after the window is hidden.
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
+  if (discordRetryTimer) clearInterval(discordRetryTimer);
+  mediaBridge?.kill();
+  artServer?.close();
+  tray?.destroy();
+});
+
+app.on('activate', showMainWindow);

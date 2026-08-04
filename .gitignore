@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+release-notes.md
+media-bridge/bin/
+media-bridge/obj/
+electron/resources/media-bridge/
+*.log
+.qa/artifacts/
