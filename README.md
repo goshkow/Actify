@@ -30,7 +30,7 @@ You are always in control of what gets shared. Enable only the platforms you wan
 - Separate support for regular YouTube videos.
 - Separate support for VK Video.
 - Video activity from Rutube, Netflix, Disney+, and Kinopoisk.
-- Livestream activity from Twitch, Kick, and Trovo.
+- Livestream activity from Twitch and Kick.
 - Browser media detection for supported websites and other browser activity.
 - Track and video title, artist or channel, album, artwork, duration, and playback progress.
 - Pause-aware status updates and timeline synchronization.

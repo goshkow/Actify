@@ -6,7 +6,7 @@ All notable changes to Actify are documented here.
 
 ### Added
 
-- Spotify, Twitch, Kick, Trovo, Rutube, Disney+, Netflix and Kinopoisk.
+- Spotify, Twitch, Kick, Rutube, Disney+ and Kinopoisk.
 - Platform groups and automated integration checks.
 
 ### Fixed
@@ -36,6 +36,10 @@ All notable changes to Actify are documented here.
 - Installer and portable Windows packages.
 ## [0.1.0-beta.5]
 
+- Исправлено распознавание VK Видео, RUTUBE, Кинопоиска, Twitch и Kick в браузере.
+- Добавлены Open Graph-обложки и ссылки для видеосервисов.
+- Исправлена публикация прямых трансляций в Discord.
+- Trovo удалён из списка поддерживаемых платформ.
 - Исправлено затемнение модальных окон и обновление приложения.
 - Добавлена компактная scrollbar-пилюля.
 - Настройки разделены на приложение и интеграцию с Discord.

@@ -35,7 +35,7 @@ static bool HasPlatformMarker(string value)
            value.Contains("vk.com/music") || value.Contains("vk.com/audio") || value.Contains("amazon music") ||
            value.Contains("music.amazon") || value.Contains("deezer") || value.Contains("tidal") ||
            value.Contains("сбер звук") || value.Contains("zvuk") || value.Contains("twitch") ||
-           value.Contains("kick") || value.Contains("trovo") || value.Contains("rutube") ||
+           value.Contains("kick") || value.Contains("rutube") ||
            value.Contains("disney+") || value.Contains("disneyplus") || value.Contains("netflix") ||
            value.Contains("кинопоиск") || value.Contains("kinopoisk");
 }
@@ -108,7 +108,6 @@ static string PlatformFromSource(string source, string windowTitle)
     if (value.Contains("zvuk") || value.Contains("сбер звук") || value.Contains("sber zvuk")) return "Сбер Звук";
     if (value.Contains("twitch.tv") || value.Contains("twitch")) return "Twitch";
     if (value.Contains("kick.com") || value.Contains("kick streaming") || value.Contains(" - kick")) return "Kick";
-    if (value.Contains("trovo.live") || value.Contains("trovo")) return "Trovo";
     if (value.Contains("rutube.ru") || value.Contains("rutube")) return "Rutube";
     if (value.Contains("disneyplus.com") || value.Contains("disney+")) return "Disney+";
     if (value.Contains("netflix.com") || value.Contains("netflix")) return "Netflix";
@@ -120,6 +119,8 @@ static string PlatformFromSource(string source, string windowTitle)
     if (value.Contains("chrome") || value.Contains("edge") || value.Contains("firefox") || value.Contains("opera")) return "Браузер";
     return "Медиаплеер";
 }
+
+static bool IsVideoPlatform(string platform) => platform is "YouTube" or "VK Видео" or "Rutube" or "Disney+" or "Netflix" or "Кинопоиск" or "Twitch" or "Kick";
 
 static string? DomainFromMetadata(string value)
 {
@@ -202,7 +203,7 @@ static async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSe
         return new
         {
             title = string.IsNullOrWhiteSpace(props.Title) ? "Без названия" : props.Title,
-            artist = string.IsNullOrWhiteSpace(artist) ? "Неизвестный исполнитель" : artist,
+            artist = IsVideoPlatform(platform) ? string.Empty : (string.IsNullOrWhiteSpace(artist) ? "Неизвестный исполнитель" : artist),
             album,
             platform,
             source,
@@ -243,6 +244,7 @@ if (args.Contains("--self-test"))
         ("chrome.exe", "open.spotify.com", "Spotify"),
         ("chrome.exe", "music.yandex.ru", "Яндекс Музыка"),
         ("chrome.exe", "vkvideo.ru", "VK Видео"),
+        ("chrome.exe", "VK Видео — смотреть онлайн бесплатно", "VK Видео"),
         ("chrome.exe", "vk.com/audio", "VK Музыка"),
         ("chrome.exe", "music.amazon.com", "Amazon Music"),
         ("chrome.exe", "deezer.com", "Deezer"),
@@ -250,11 +252,12 @@ if (args.Contains("--self-test"))
         ("chrome.exe", "zvuk.com", "Сбер Звук"),
         ("chrome.exe", "twitch.tv", "Twitch"),
         ("chrome.exe", "kick.com", "Kick"),
-        ("chrome.exe", "trovo.live", "Trovo"),
         ("chrome.exe", "rutube.ru", "Rutube"),
+        ("chrome.exe", "Чистота понимания LIVE - смотреть видео онлайн на RUTUBE", "Rutube"),
         ("chrome.exe", "disneyplus.com", "Disney+"),
         ("chrome.exe", "netflix.com", "Netflix"),
         ("chrome.exe", "kinopoisk.ru", "Кинопоиск"),
+        ("chrome.exe", "Коп-звезда (2026) смотреть сериал онлайн — Кинопоиск", "Кинопоиск"),
         ("chrome.exe", "unknown.example", "Браузер"),
     };
     var failures = cases.Where(item => PlatformFromSource(item.Source, item.Context) != item.Expected).ToArray();

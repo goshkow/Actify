@@ -77,7 +77,6 @@ const DEFAULT_DISCORD_CLIENT_IDS = Object.freeze({
   'Сбер Звук': '1534283419209437224',
   Twitch: '1534302014228529283',
   Kick: '1534302251844108328',
-  Trovo: '1534302497185730620',
   Rutube: '1534303756521443521',
   Spotify: '1534303995655622867',
   'Disney+': '1534304325570924564',
@@ -106,11 +105,14 @@ const PLATFORM_DEFINITIONS = Object.freeze([
   { key: 'kinopoisk', name: 'Кинопоиск', clientId: DEFAULT_DISCORD_CLIENT_IDS['Кинопоиск'], homeUrl: 'https://www.kinopoisk.ru/' },
   { key: 'twitch', name: 'Twitch', clientId: DEFAULT_DISCORD_CLIENT_IDS.Twitch, homeUrl: 'https://www.twitch.tv/' },
   { key: 'kick', name: 'Kick', clientId: DEFAULT_DISCORD_CLIENT_IDS.Kick, homeUrl: 'https://kick.com/' },
-  { key: 'trovo', name: 'Trovo', clientId: DEFAULT_DISCORD_CLIENT_IDS.Trovo, homeUrl: 'https://trovo.live/' },
 ]);
 
 function isVideoPlatform(platform) {
-  return ['YouTube', 'VK Видео', 'Rutube', 'Disney+', 'Netflix', 'Кинопоиск', 'Twitch', 'Kick', 'Trovo'].includes(platform);
+  return ['YouTube', 'VK Видео', 'Rutube', 'Disney+', 'Netflix', 'Кинопоиск', 'Twitch', 'Kick'].includes(platform);
+}
+
+function isLivePlatform(platform) {
+  return platform === 'Twitch' || platform === 'Kick';
 }
 
 function platformEnabled(platform) {
@@ -161,7 +163,7 @@ function schedulePresenceRetry() {
   presenceRetryTimer = setTimeout(() => {
     presenceRetryTimer = null;
     const latest = currentTrack;
-    if (!latest || !rpcClient || latest.durationMs <= 0 || !platformEnabled(latest.platform) || trackIsHidden(latest)) return;
+    if (!latest || !rpcClient || (latest.durationMs <= 0 && !isLivePlatform(latest.platform)) || !platformEnabled(latest.platform) || trackIsHidden(latest)) return;
     setPresence(null, latest).catch(() => {});
   }, delay);
   debugLog('discord.retry_scheduled', { attempt: presenceRetryAttempt, delay, title: currentTrack.title, platform: currentTrack.platform });
@@ -458,6 +460,70 @@ function normalizedMetadata(value) {
   return String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+function decodeHtml(value) {
+  return String(value || '')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
+
+function htmlMeta(html, property) {
+  const safe = property.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = String(html || '').match(new RegExp(`<meta[^>]+(?:property|name)=["']${safe}["'][^>]+content=["']([^"']+)["']`, 'i')) ||
+    String(html || '').match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${safe}["']`, 'i'));
+  return match ? decodeHtml(match[1]) : null;
+}
+
+async function resolveVideoWebMetadata(track) {
+  const query = encodeURIComponent(track.title);
+  const targets = {
+    'Кинопоиск': `https://www.kinopoisk.ru/index.php?kp_query=${query}`,
+    Rutube: `https://rutube.ru/search/?query=${query}`,
+    'VK Видео': `https://vkvideo.ru/search?q=${query}`,
+    Twitch: `https://www.twitch.tv/search?term=${query}`,
+    Kick: `https://kick.com/search?query=${query}`,
+    'Disney+': `https://www.disneyplus.com/search?q=${query}`,
+    Netflix: `https://www.netflix.com/search?q=${query}`,
+  };
+  const searchUrl = targets[track.platform];
+  if (!searchUrl) return null;
+  try {
+    let response = await networkFetch(searchUrl, { headers: { 'User-Agent': `Actify/${app.getVersion()}` } });
+    let html = await response.text();
+    let pageUrl = response.url || searchUrl;
+    if (track.platform === 'Rutube' && /\/search\//i.test(pageUrl)) {
+      const videoPath = html.match(/href=["'](\/video\/[a-z0-9]+\/)["']/i)?.[1];
+      if (videoPath) {
+        pageUrl = new URL(videoPath, 'https://rutube.ru').href;
+        response = await networkFetch(pageUrl, { headers: { 'User-Agent': `Actify/${app.getVersion()}` } });
+        html = await response.text();
+      }
+    }
+    const art = htmlMeta(html, 'og:image') || htmlMeta(html, 'twitter:image');
+    const title = htmlMeta(html, 'og:title');
+    const canonical = htmlMeta(html, 'og:url') || pageUrl;
+    const generic = /^(?:поиск|search|кинопоиск|rutube|vk видео)/i.test(String(title || '').trim());
+    if (!art && !title) return null;
+    return { url: canonical, art: art || null, album: null, title: generic ? null : title };
+  } catch (error) {
+    debugLog('metadata.web_provider_error', { platform: track.platform, title: track.title, error: String(error) });
+    return null;
+  }
+}
+
+async function resolveImageSearchArt(track) {
+  try {
+    const query = encodeURIComponent(`${track.title} ${track.platform}`);
+    const html = await (await networkFetch(`https://www.bing.com/images/search?q=${query}`, { headers: { 'User-Agent': `Actify/${app.getVersion()}` } })).text();
+    const matches = [...html.matchAll(/"murl":"(https?:\/\/[^"\\]+)"/gi)]
+      .map((match) => decodeURIComponent(match[1].replace(/\\\//g, '/')))
+      .filter((url) => /\.(?:jpg|jpeg|png|webp)(?:\?|$)/i.test(url));
+    return matches[0] || null;
+  } catch (error) {
+    debugLog('metadata.image_search_error', { platform: track.platform, title: track.title, error: String(error) });
+    return null;
+  }
+}
+
 function startMediaBridge() {
   const executable = helperPath();
   if (!fs.existsSync(executable)) return;
@@ -534,6 +600,12 @@ async function resolveTrackInfo(track) {
         }
       }
     }
+    if (['VK Видео', 'Rutube', 'Кинопоиск', 'Twitch', 'Kick', 'Disney+', 'Netflix'].includes(track.platform)) {
+      const web = await resolveVideoWebMetadata(track);
+      if (web) return { ...info, ...web, art: web.art || await resolveImageSearchArt(track) };
+      const art = await resolveImageSearchArt(track);
+      if (art) return { ...info, art };
+    }
   } catch (error) { debugLog('metadata.provider_error', { platform: track.platform, title: track.title, error: String(error) }); }
   const targets = {
     'Яндекс Музыка': `https://music.yandex.ru/search?text=${query}`,
@@ -549,7 +621,6 @@ async function resolveTrackInfo(track) {
     Spotify: `https://open.spotify.com/search/${query}`,
     Twitch: `https://www.twitch.tv/search?term=${query}`,
     Kick: `https://kick.com/search?query=${query}`,
-    Trovo: `https://trovo.live/search?query=${query}`,
     Rutube: `https://rutube.ru/search/?query=${query}`,
     'Disney+': `https://www.disneyplus.com/search?q=${query}`,
     Netflix: `https://www.netflix.com/search?q=${query}`,
@@ -574,7 +645,7 @@ function resolveAndApplyTrackMetadata(track, trackKey, attempt = 0) {
     };
     debugLog('metadata.resolved', { title: track.title, platform: track.platform, attempt, publicArt: Boolean(resolved.art), url: Boolean(resolved.url) });
     mainWindow?.webContents.send('track:update', currentTrack);
-    if (rpcClient && currentTrack.durationMs > 0 && platformEnabled(currentTrack.platform)) {
+    if (rpcClient && (currentTrack.durationMs > 0 || isLivePlatform(currentTrack.platform)) && platformEnabled(currentTrack.platform)) {
       if (currentTrack.paused && !shouldShowPausedTrack()) {
         lastPresenceSignature = '';
         rpcClient.clearActivity().catch(() => {});
@@ -690,7 +761,7 @@ async function handleTrack(track) {
   }
   const desiredClientId = discordClientIdFor(currentTrack.platform);
   if (!rpcClient || activeDiscordClientId !== desiredClientId) await connectDiscord(desiredClientId).catch(() => {});
-  if (rpcClient && currentTrack.durationMs > 0) await setPresence(null, currentTrack).catch(() => {});
+  if (rpcClient && (currentTrack.durationMs > 0 || isLivePlatform(currentTrack.platform))) await setPresence(null, currentTrack).catch(() => {});
 }
 
 function connectDiscord(clientIdOverride) {
@@ -705,7 +776,7 @@ async function connectDiscordInner(clientIdOverride) {
   const clientId = clientIdOverride || discordClientIdFor();
   try {
     if (rpcClient && activeDiscordClientId === clientId) {
-      if (currentTrack?.durationMs > 0 && (!currentTrack.paused || shouldShowPausedTrack())) await setPresence(null, currentTrack).catch(() => {});
+      if (currentTrack && (currentTrack.durationMs > 0 || isLivePlatform(currentTrack.platform)) && (!currentTrack.paused || shouldShowPausedTrack())) await setPresence(null, currentTrack).catch(() => {});
       return { connected: true };
     }
     if (rpcClient) {
@@ -736,7 +807,7 @@ async function connectDiscordInner(clientIdOverride) {
     publishDiscordStatus({ connected: true, clientId });
     lastPresenceAt = 0;
     lastPresenceSignature = '';
-    if (currentTrack?.durationMs > 0 && (!currentTrack.paused || shouldShowPausedTrack())) await setPresence(null, currentTrack).catch(() => {});
+    if (currentTrack && (currentTrack.durationMs > 0 || isLivePlatform(currentTrack.platform)) && (!currentTrack.paused || shouldShowPausedTrack())) await setPresence(null, currentTrack).catch(() => {});
     return { connected: true };
   } catch (error) {
     rpcClient = null;
@@ -775,7 +846,7 @@ async function setPresence(_event, payload) {
       activity: {
          type: isVideoPlatform(payload.platform) ? 3 : 2,
         details: payload.title,
-        state: payload.artist || 'Неизвестный исполнитель',
+        state: payload.artist || payload.platform || 'Медиа',
         ...(assets ? { assets } : {}),
         ...(() => {
           const buttons = [];

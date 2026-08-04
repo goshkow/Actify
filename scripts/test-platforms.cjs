@@ -17,7 +17,6 @@ const platforms = [
   ['Spotify', '1534303995655622867', 'spotify.png'],
   ['Twitch', '1534302014228529283', 'twitch.png'],
   ['Kick', '1534302251844108328', 'kick.png'],
-  ['Trovo', '1534302497185730620', 'trovo.png'],
   ['Rutube', '1534303756521443521', 'rutube.png'],
   ['Disney+', '1534304325570924564', 'disney-plus.png'],
   ['Netflix', '1534304578919469116', 'netflix.png'],
