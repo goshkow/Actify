@@ -52,30 +52,32 @@ Function ActifyFinishCreate
 FunctionEnd
 
 Function ActifyFinishLeave
+  SetShellVarContext current
+  StrCpy $1 "$INSTDIR\Actify.exe"
   ${NSD_GetState} $ActifyFinishStartupCheckbox $0
   ${If} $0 == ${BST_CHECKED}
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Actify" '"$INSTDIR\${APP_FILENAME}.exe"'
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Actify" '"$1"'
   ${Else}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Actify"
   ${EndIf}
 
   ${NSD_GetState} $ActifyFinishDesktopCheckbox $0
   ${If} $0 == ${BST_CHECKED}
-    CreateShortCut "$DESKTOP\Actify.lnk" "$INSTDIR\${APP_FILENAME}.exe" "" "$INSTDIR\${APP_FILENAME}.exe" 0
+    CreateShortCut "$DESKTOP\Actify.lnk" "$1" "" "$1" 0
   ${Else}
     Delete "$DESKTOP\Actify.lnk"
   ${EndIf}
 
   ${NSD_GetState} $ActifyFinishStartMenuCheckbox $0
   ${If} $0 == ${BST_CHECKED}
-    CreateShortCut "$SMPROGRAMS\Actify.lnk" "$INSTDIR\${APP_FILENAME}.exe" "" "$INSTDIR\${APP_FILENAME}.exe" 0
+    CreateShortCut "$SMPROGRAMS\Actify.lnk" "$1" "" "$1" 0
   ${Else}
     Delete "$SMPROGRAMS\Actify.lnk"
   ${EndIf}
 
   ${NSD_GetState} $ActifyFinishRunCheckbox $0
   ${If} $0 == ${BST_CHECKED}
-    ExecShell "open" "$INSTDIR\${APP_FILENAME}.exe"
+    Exec '"$1"'
   ${EndIf}
 FunctionEnd
 

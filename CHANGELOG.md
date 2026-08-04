@@ -2,6 +2,13 @@
 
 All notable changes to Actify are documented here.
 
+## [0.1.0-beta.3] - 2026-08-05
+
+### Fixed
+
+- Browser platform recognition and simultaneous media sessions.
+- Seamless in-app updates and installer completion actions.
+
 ## [0.1.0-beta.2] - 2026-08-05
 
 ### Added

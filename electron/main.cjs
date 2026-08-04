@@ -190,14 +190,39 @@ async function checkForUpdates() {
 
 async function applyUpdate(_event, update = {}) {
   if (!app.isPackaged) return { status: 'unavailable', reason: 'development' };
-  const assetUrl = String(update.assetUrl || '').trim();
+  const portableExecutable = String(process.env.PORTABLE_EXECUTABLE_FILE || '').trim();
+  const assetUrl = String(portableExecutable ? update.portableUrl : update.assetUrl || '').trim();
   if (!/^https:\/\/(?:github\.com|objects\.githubusercontent\.com)\//i.test(assetUrl)) return { status: 'error', reason: 'invalid_asset_url' };
   const response = await networkFetch(assetUrl, { headers: { Accept: 'application/octet-stream' } });
-  const installerPath = path.join(app.getPath('temp'), `Actify-${String(update.latestVersion || app.getVersion()).replace(/[^\w.-]/g, '_')}-Setup.exe`);
-  fs.writeFileSync(installerPath, Buffer.from(await response.arrayBuffer()));
-  debugLog('update.downloaded', { version: update.latestVersion, path: installerPath });
+  const version = String(update.latestVersion || app.getVersion()).replace(/[^\w.-]/g, '_');
+  const updateDirectory = path.join(app.getPath('temp'), `Actify-update-${version}-${Date.now()}`);
+  fs.mkdirSync(updateDirectory, { recursive: true });
+  const payloadPath = path.join(updateDirectory, portableExecutable ? 'update.zip' : 'update.exe');
+  fs.writeFileSync(payloadPath, Buffer.from(await response.arrayBuffer()));
+  const ps = (value) => `'${String(value).replace(/'/g, "''")}'`;
+  const scriptPath = path.join(updateDirectory, 'update.ps1');
+  const installedScript = [
+    `$pidToWait = ${process.pid}`,
+    `Wait-Process -Id $pidToWait -ErrorAction SilentlyContinue`,
+    `Start-Process -FilePath ${ps(payloadPath)} -ArgumentList '/S' -Wait -WindowStyle Hidden`,
+    `Start-Process -FilePath ${ps(process.execPath)} -WindowStyle Hidden`,
+    `Remove-Item -LiteralPath ${ps(updateDirectory)} -Recurse -Force -ErrorAction SilentlyContinue`,
+  ];
+  const portableScript = [
+    `$pidToWait = ${process.pid}`,
+    `Wait-Process -Id $pidToWait -ErrorAction SilentlyContinue`,
+    `$extract = Join-Path ${ps(updateDirectory)} 'files'`,
+    `Expand-Archive -LiteralPath ${ps(payloadPath)} -DestinationPath $extract -Force`,
+    `$newExe = Get-ChildItem -LiteralPath $extract -Recurse -Filter 'Actify.exe' | Select-Object -First 1`,
+    `if (-not $newExe) { exit 2 }`,
+    `Copy-Item -LiteralPath $newExe.FullName -Destination ${ps(portableExecutable)} -Force`,
+    `Start-Process -FilePath ${ps(portableExecutable)} -WindowStyle Hidden`,
+    `Remove-Item -LiteralPath ${ps(updateDirectory)} -Recurse -Force -ErrorAction SilentlyContinue`,
+  ];
+  fs.writeFileSync(scriptPath, `${(portableExecutable ? portableScript : installedScript).join('\r\n')}\r\n`, 'utf8');
+  debugLog('update.downloaded', { version: update.latestVersion, path: payloadPath, portable: Boolean(portableExecutable) });
   isQuitting = true;
-  spawn(installerPath, ['--updated'], { detached: true, windowsHide: false, stdio: 'ignore' }).unref();
+  spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath], { detached: true, windowsHide: true, stdio: 'ignore' }).unref();
   setTimeout(() => app.quit(), 250);
   return { status: 'started' };
 }

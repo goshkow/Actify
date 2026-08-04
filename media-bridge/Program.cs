@@ -13,11 +13,32 @@ static string ForegroundWindowTitle()
     return buffer.ToString();
 }
 
+static bool WindowMatchesTrack(string windowTitle, string title, string artist, string album)
+{
+    var value = (windowTitle ?? string.Empty).Trim().ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(value)) return false;
+    var needles = new[] { title, artist, album }
+        .Where(item => !string.IsNullOrWhiteSpace(item))
+        .Select(item => item.Trim().ToLowerInvariant())
+        .Where(item => item.Length >= 3);
+    return needles.Any(value.Contains);
+}
+
+static bool HasPlatformMarker(string value)
+{
+    value = (value ?? string.Empty).ToLowerInvariant();
+    return value.Contains("yandex") || value.Contains("яндекс музыка") || value.Contains("apple music") ||
+           value.Contains("music.apple") || value.Contains("soundcloud") || value.Contains("soundcloud.com") ||
+           value.Contains("spotify") || value.Contains("open.spotify") || value.Contains("youtube music") ||
+           value.Contains("music.youtube") || value.Contains("music.yandex") || value.Contains("vk видео") ||
+           value.Contains("vkvideo") || value.Contains("vk.com/video") || value.Contains("vk музыка") ||
+           value.Contains("vk.com/music") || value.Contains("vk.com/audio") || value.Contains("amazon music") ||
+           value.Contains("music.amazon") || value.Contains("deezer") || value.Contains("tidal") ||
+           value.Contains("сбер звук") || value.Contains("zvuk");
+}
+
 static string TrackWindowTitle(string title, string artist, string album)
 {
-    var titleNeedle = title.Trim().ToLowerInvariant();
-    var artistNeedle = artist.Trim().ToLowerInvariant();
-    var albumNeedle = (album ?? string.Empty).Trim().ToLowerInvariant();
     var found = string.Empty;
     var handle = GetTopWindow(IntPtr.Zero);
     while (handle != IntPtr.Zero)
@@ -37,18 +58,7 @@ static string TrackWindowTitle(string title, string artist, string album)
         GetWindowText(handle, buffer, buffer.Capacity);
         var windowTitle = buffer.ToString();
         var value = windowTitle.ToLowerInvariant();
-        var hasTrack = (!string.IsNullOrWhiteSpace(titleNeedle) && value.Contains(titleNeedle)) ||
-                       (!string.IsNullOrWhiteSpace(artistNeedle) && value.Contains(artistNeedle)) ||
-                       (!string.IsNullOrWhiteSpace(albumNeedle) && value.Contains(albumNeedle));
-        var hasPlatform = value.Contains("yandex") || value.Contains("яндекс музыка") || value.Contains("apple music") ||
-                          value.Contains("music.apple") || value.Contains("soundcloud") || value.Contains("soundcloud.com") ||
-                          value.Contains("youtube music") ||
-                          value.Contains("music.youtube") || value.Contains("music.yandex") ||
-                          value.Contains("vk видео") || value.Contains("vkvideo") || value.Contains("vk.com/video") ||
-                          value.Contains("vk музыка") || value.Contains("vk.com/music") || value.Contains("vk.com/audio") ||
-                          value.Contains("amazon music") || value.Contains("music.amazon") || value.Contains("deezer") ||
-                          value.Contains("tidal") || value.Contains("сбер звук") || value.Contains("zvuk");
-        if (hasTrack && hasPlatform)
+        if (WindowMatchesTrack(windowTitle, title, artist, album) && HasPlatformMarker(value))
         {
             found = windowTitle;
             break;
@@ -64,6 +74,7 @@ static string PlatformFromSource(string source, string windowTitle)
     if (value.Contains("music.yandex") || value.Contains("yandex music") || value.Contains("яндекс музыка")) return "Яндекс Музыка";
     if (value.Contains("music.apple") || value.Contains("apple music")) return "Apple Music";
     if (value.Contains("soundcloud.com") || value.Contains("soundcloud")) return "SoundCloud";
+    if (value.Contains("open.spotify") || value.Contains("spotify")) return "Spotify";
     if (value.Contains("music.youtube") || value.Contains("youtube music")) return "YouTube Music";
     if (value.Contains("vkvideo") || value.Contains("vk.com/video") || value.Contains("vk видео")) return "VK Видео";
     if (value.Contains("vk музыка") || value.Contains("vk.com/music") || value.Contains("vk.com/audio")) return "VK Музыка";
@@ -106,25 +117,40 @@ static async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSe
 {
     try
     {
-        // Windows keeps several Chrome media sessions at once. The first item
-        // is not necessarily the tab the user is controlling, so prefer the
-        // system's current session and use any Playing session only as fallback.
         var preferredSession = manager.GetCurrentSession();
-        var session = preferredSession?.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing
-            ? preferredSession
-            : manager.GetSessions().FirstOrDefault(item =>
-                item.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-                ?? preferredSession;
+        var foreground = ForegroundWindowTitle();
+        var candidates = new List<(GlobalSystemMediaTransportControlsSession Session, GlobalSystemMediaTransportControlsSessionMediaProperties Props, string Window, string Platform, int Score)>();
+        foreach (var item in manager.GetSessions())
+        {
+            var info = item.GetPlaybackInfo();
+            var isPlaying = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var isPaused = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused;
+            if (!isPlaying && !isPaused) continue;
+            var itemProps = await item.TryGetMediaPropertiesAsync();
+            if (string.IsNullOrWhiteSpace(itemProps.Title)) continue;
+            var matchingWindow = TrackWindowTitle(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            var context = $"{matchingWindow} {itemProps.Subtitle} {itemProps.AlbumArtist} {string.Join(' ', itemProps.Genres ?? Array.Empty<string>())}";
+            if (WindowMatchesTrack(foreground, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle)) context = $"{context} {foreground}";
+            var itemPlatform = PlatformFromSource(item.SourceAppUserModelId ?? string.Empty, context);
+            var score = isPlaying ? 100 : 10;
+            if (ReferenceEquals(item, preferredSession)) score += 35;
+            if (!string.IsNullOrWhiteSpace(matchingWindow)) score += 45;
+            if (WindowMatchesTrack(foreground, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle)) score += 30;
+            if (itemPlatform != "Браузер" && itemPlatform != "Медиаплеер") score += 20;
+            candidates.Add((item, itemProps, matchingWindow, itemPlatform, score));
+        }
+        var selected = candidates.OrderByDescending(item => item.Score).FirstOrDefault();
+        var session = selected.Session;
         if (session is null) return null;
         var playback = session.GetPlaybackInfo();
         var paused = playback.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused;
         if (playback.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing && !paused) return null;
-        var props = await session.TryGetMediaPropertiesAsync();
+        var props = selected.Props;
         var timeline = session.GetTimelineProperties();
         var source = session.SourceAppUserModelId ?? string.Empty;
         var art = await SaveThumbnailAsync(props.Thumbnail, targetDirectory);
-        var metadataContext = $"{ForegroundWindowTitle()} {TrackWindowTitle(props.Title, props.Artist, props.AlbumTitle)} {props.Subtitle} {props.AlbumArtist} {string.Join(' ', props.Genres ?? Array.Empty<string>())}";
-        var platform = PlatformFromSource(source, metadataContext);
+        var metadataContext = $"{selected.Window} {props.Subtitle} {props.AlbumArtist} {string.Join(' ', props.Genres ?? Array.Empty<string>())}";
+        var platform = selected.Platform;
         var artist = props.Artist ?? string.Empty;
         var album = props.AlbumTitle ?? string.Empty;
         if (platform == "Apple Music" && string.IsNullOrWhiteSpace(album))
