@@ -18,6 +18,8 @@ let soundCloudClientIdPromise = null;
 let lastPresenceAt = 0;
 let lastPresenceTrackKey = '';
 let lastPresenceSignature = '';
+let presenceRetryTimer = null;
+let presenceRetryAttempt = 0;
 let lastObservedPositionMs = null;
 let lastObservedPositionAt = 0;
 let activeDiscordClientId = null;
@@ -131,6 +133,21 @@ function shouldShowPausedTrack() {
 
 function shouldShareActify() {
   return readConfig().shareActify !== false;
+}
+
+function schedulePresenceRetry() {
+  if (presenceRetryTimer || !currentTrack) return;
+  const delays = [350, 900, 1800, 3500, 6000];
+  if (presenceRetryAttempt >= delays.length) return;
+  const delay = delays[presenceRetryAttempt];
+  presenceRetryAttempt += 1;
+  presenceRetryTimer = setTimeout(() => {
+    presenceRetryTimer = null;
+    const latest = currentTrack;
+    if (!latest || !rpcClient || latest.durationMs <= 0 || !platformEnabled(latest.platform) || trackIsHidden(latest)) return;
+    setPresence(null, latest).catch(() => {});
+  }, delay);
+  debugLog('discord.retry_scheduled', { attempt: presenceRetryAttempt, delay, title: currentTrack.title, platform: currentTrack.platform });
 }
 
 function compareVersions(left, right) {
@@ -501,6 +518,9 @@ async function handleTrack(track) {
   if (!track) {
     clearTimeout(pausedClearTimer);
     pausedClearTimer = null;
+    clearTimeout(presenceRetryTimer);
+    presenceRetryTimer = null;
+    presenceRetryAttempt = 0;
     currentTrack = null;
     mainWindow?.webContents.send('track:update', null);
     lastPresenceAt = 0;
@@ -550,6 +570,10 @@ async function handleTrack(track) {
       discordArt: undefined,
       url: undefined,
     };
+    clearTimeout(presenceRetryTimer);
+    presenceRetryTimer = null;
+    presenceRetryAttempt = 0;
+    lastPresenceSignature = '';
     const trackKey = `${track.title}\u0000${track.artist}\u0000${track.platform}`;
     debugLog('track.changed', { title: track.title, artist: track.artist, platform: track.platform });
     resolveAndApplyTrackMetadata(track, trackKey);
@@ -640,6 +664,7 @@ async function connectDiscordInner(clientIdOverride) {
     rpcClient = null;
     activeDiscordClientId = null;
     publishDiscordStatus({ connected: false, clientId: null });
+    schedulePresenceRetry();
     return { connected: false, reason: 'Discord не запущен или недоступен' };
   }
 }
@@ -690,12 +715,17 @@ async function setPresence(_event, payload) {
     });
   } catch (error) {
     debugLog('discord.dispatch_error', { title: payload.title, error: String(error) });
+    lastPresenceSignature = '';
+    schedulePresenceRetry();
     throw error;
   }
   debugLog('discord.ack', { title: payload.title });
   lastPresenceAt = Date.now();
   lastPresenceTrackKey = trackKey;
   lastPresenceSignature = signature;
+  clearTimeout(presenceRetryTimer);
+  presenceRetryTimer = null;
+  presenceRetryAttempt = 0;
   return { connected: true };
 }
 
@@ -791,7 +821,7 @@ app.whenReady().then(async () => {
   startMediaBridge();
   discordRetryTimer = setInterval(() => {
     if (!rpcClient) connectDiscord().catch(() => {});
-  }, 15000);
+  }, 5000);
 });
 
 app.on('window-all-closed', () => {
