@@ -2,6 +2,8 @@
 
 # Actify
 
+[Русская версия README](README.ru.md)
+
 **Actify brings your music and media activity from almost any source to Discord Rich Presence.**
 
 <p>
