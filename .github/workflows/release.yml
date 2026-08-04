@@ -42,6 +42,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Actify ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-beta.') }}
           body_path: release-notes.md
           generate_release_notes: false
           files: |
