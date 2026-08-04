@@ -635,7 +635,9 @@ async function setPresence(_event, payload) {
     : undefined;
   const assets = externalArt ? {
     large_image: externalArt,
-    large_text: payload.album || payload.title,
+    large_text: payload.paused
+      ? `На паузе · ${formatPresenceTime(positionMs)} / ${formatPresenceTime(durationMs)}`
+      : (payload.album || payload.title),
   } : undefined;
   debugLog('discord.dispatch', { title: payload.title, platform: payload.platform, positionMs, durationMs, paused: Boolean(payload.paused), publicArt: Boolean(externalArt) });
   try {
@@ -644,9 +646,7 @@ async function setPresence(_event, payload) {
       activity: {
         type: payload.platform === 'YouTube' ? 3 : 2,
         details: payload.title,
-        state: payload.paused
-          ? `${payload.artist || 'Неизвестный исполнитель'} · На паузе · ${formatPresenceTime(positionMs)} / ${formatPresenceTime(durationMs)}`
-          : (payload.artist || 'Неизвестный исполнитель'),
+        state: payload.artist || 'Неизвестный исполнитель',
         ...(assets ? { assets } : {}),
         ...(() => {
           const buttons = [];
