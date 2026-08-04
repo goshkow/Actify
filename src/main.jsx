@@ -14,7 +14,7 @@ const platformDefaults = [
   { key: 'vk-video', name: 'VK Видео', homeUrl: 'https://vkvideo.ru/', fallbackIconUrl: './platform-icons/vk-video.png' },
   { key: 'vk-music', name: 'VK Музыка', homeUrl: 'https://vk.com/music', fallbackIconUrl: './platform-icons/vk-music.png' },
   { key: 'amazon-music', name: 'Amazon Music', homeUrl: 'https://music.amazon.com/', fallbackIconUrl: './platform-icons/amazon-music.png' },
-  { key: 'deezer', name: 'Deezer', homeUrl: 'https://www.deezer.com/', fallbackIconUrl: './platform-icons/deezer.svg' },
+  { key: 'deezer', name: 'Deezer', homeUrl: 'https://www.deezer.com/', fallbackIconUrl: './platform-icons/deezer.png' },
   { key: 'tidal', name: 'Tidal', homeUrl: 'https://tidal.com/', fallbackIconUrl: './platform-icons/tidal.png' },
   { key: 'sber-zvuk', name: 'Сбер Звук', homeUrl: 'https://zvuk.com/', fallbackIconUrl: './platform-icons/sber-zvuk.png' },
 ];
