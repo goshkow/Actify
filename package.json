@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "electron": "concurrently \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "media:publish": "dotnet publish media-bridge/ShareMusic.MediaBridge.csproj -c Release -r win-x64 --self-contained true -o electron/resources/media-bridge",
-    "dist": "npm run build && npm run media:publish && electron-builder --win nsis portable",
+    "dist": "npm run build && npm run media:publish && electron-builder --win nsis portable --publish never",
     "dist:portable": "npm run dist && powershell -ExecutionPolicy Bypass -File scripts/package-portable.ps1",
     "dist:beta": "npm run dist:portable"
   },
