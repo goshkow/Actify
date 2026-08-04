@@ -1,8 +1,13 @@
 using System.Text.Json;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Automation;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
+
+var browserContextCache = new Dictionary<string, (string Context, DateTime Seen)>(StringComparer.OrdinalIgnoreCase);
 
 static string ForegroundWindowTitle()
 {
@@ -92,6 +97,77 @@ static string PlatformWindowTitle()
     return string.Empty;
 }
 
+static bool IsBrowserWindow(IntPtr handle)
+{
+    try
+    {
+        GetWindowThreadProcessId(handle, out var processId);
+        if (processId == 0) return false;
+        using var process = Process.GetProcessById((int)processId);
+        var name = process.ProcessName.ToLowerInvariant();
+        return name is "chrome" or "msedge" or "firefox" or "opera" or "brave" or "vivaldi" or "yandex";
+    }
+    catch { return false; }
+}
+
+static string ReadBrowserUrl(IntPtr handle)
+{
+    try
+    {
+        var root = AutomationElement.FromHandle(handle);
+        if (root is null) return string.Empty;
+        var edits = root.FindAll(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+        foreach (AutomationElement edit in edits)
+        {
+            var automationId = edit.Current.AutomationId ?? string.Empty;
+            var name = edit.Current.Name ?? string.Empty;
+            if (!automationId.Equals("addressEditBox", StringComparison.OrdinalIgnoreCase) &&
+                !name.Contains("address", StringComparison.OrdinalIgnoreCase) &&
+                !name.Contains("адрес", StringComparison.OrdinalIgnoreCase) &&
+                !name.Contains("search", StringComparison.OrdinalIgnoreCase) &&
+                !name.Contains("поиск", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!edit.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern)) continue;
+            var value = ((ValuePattern)pattern).Current.Value?.Trim() ?? string.Empty;
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+                return uri.ToString();
+        }
+    }
+    catch { }
+    return string.Empty;
+}
+
+static IEnumerable<(IntPtr Handle, string Title, string Url)> BrowserWindows()
+{
+    var handle = GetTopWindow(IntPtr.Zero);
+    while (handle != IntPtr.Zero)
+    {
+        if (IsWindowVisible(handle) && IsBrowserWindow(handle))
+        {
+            var length = GetWindowTextLength(handle);
+            var buffer = new System.Text.StringBuilder(Math.Max(length + 1, 512));
+            GetWindowText(handle, buffer, buffer.Capacity);
+            yield return (handle, buffer.ToString(), ReadBrowserUrl(handle));
+        }
+        handle = GetWindow(handle, 5);
+    }
+}
+
+static string BrowserContextForTrack(string title, string artist, string album)
+{
+    var windows = BrowserWindows().Where(item => !string.IsNullOrWhiteSpace(item.Url)).ToArray();
+    if (windows.Length == 0) return string.Empty;
+    var foreground = GetForegroundWindow();
+    var foregroundMatch = windows.FirstOrDefault(item => item.Handle == foreground);
+    if (foregroundMatch.Handle != IntPtr.Zero) return $"{foregroundMatch.Url} {foregroundMatch.Title}";
+    var trackMatch = windows.FirstOrDefault(item => WindowMatchesTrack(item.Title, title, artist, album));
+    if (trackMatch.Handle != IntPtr.Zero) return $"{trackMatch.Url} {trackMatch.Title}";
+    return string.Empty;
+}
+
+static string BrowserCacheKey(string source, string title, string artist, string album) =>
+    $"{source}\u0000{title}\u0000{artist}\u0000{album}";
+
 static string PlatformFromSource(string source, string windowTitle)
 {
     var value = $"{source} {windowTitle}".ToLowerInvariant();
@@ -145,7 +221,7 @@ static async Task<string?> SaveThumbnailAsync(IRandomAccessStreamReference? refe
     catch { return null; }
 }
 
-static async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSessionManager manager, string targetDirectory)
+async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSessionManager manager, string targetDirectory)
 {
     try
     {
@@ -161,6 +237,17 @@ static async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSe
             var itemProps = await item.TryGetMediaPropertiesAsync();
             if (string.IsNullOrWhiteSpace(itemProps.Title)) continue;
             var matchingWindow = TrackWindowTitle(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            var browserContext = BrowserContextForTrack(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            var cacheKey = BrowserCacheKey(item.SourceAppUserModelId ?? string.Empty, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            if (!string.IsNullOrWhiteSpace(browserContext))
+            {
+                browserContextCache[cacheKey] = (browserContext, DateTime.UtcNow);
+            }
+            else if (browserContextCache.TryGetValue(cacheKey, out var cachedBrowserContext))
+            {
+                browserContext = cachedBrowserContext.Context;
+            }
+            if (!string.IsNullOrWhiteSpace(browserContext)) matchingWindow = $"{matchingWindow} {browserContext}".Trim();
             if (string.IsNullOrWhiteSpace(matchingWindow) && ReferenceEquals(item, preferredSession))
                 matchingWindow = PlatformWindowTitle();
             var context = $"{matchingWindow} {itemProps.Subtitle} {itemProps.AlbumArtist} {string.Join(' ', itemProps.Genres ?? Array.Empty<string>())}";
@@ -234,6 +321,9 @@ static extern IntPtr GetTopWindow(IntPtr hWnd);
 
 [DllImport("user32.dll")]
 static extern IntPtr GetWindow(IntPtr hWnd, uint command);
+
+[DllImport("user32.dll")]
+static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
 var outputDirectory = args.Length > 0 ? args[0] : Path.Combine(Path.GetTempPath(), "Actify");
 if (args.Contains("--self-test"))

@@ -22,10 +22,12 @@ let presenceRetryTimer = null;
 let presenceRetryAttempt = 0;
 let lastObservedPositionMs = null;
 let lastObservedPositionAt = 0;
+let currentTrackDetectedAt = 0;
 let activeDiscordClientId = null;
 let discordConnectPromise = null;
 let discordStatus = { connected: false, clientId: null };
 let pausedClearTimer = null;
+let missingTrackTimer = null;
 let tray = null;
 let lastWindowOpenAt = 0;
 let isQuitting = false;
@@ -665,6 +667,18 @@ function resolveAndApplyTrackMetadata(track, trackKey, attempt = 0) {
 
 async function handleTrack(track) {
   if (!track) {
+    // Media sessions can briefly disappear when a browser window is minimized,
+    // hidden, or loses focus. Keep the last confirmed activity for a short
+    // grace period instead of clearing Discord immediately.
+    if (currentTrack) {
+      if (missingTrackTimer) clearTimeout(missingTrackTimer);
+      missingTrackTimer = setTimeout(() => {
+        missingTrackTimer = null;
+        handleTrack(null).catch(() => {});
+      }, 5000);
+      debugLog('bridge.empty_grace_period', { title: currentTrack.title, platform: currentTrack.platform });
+      return;
+    }
     clearTimeout(pausedClearTimer);
     pausedClearTimer = null;
     clearTimeout(presenceRetryTimer);
@@ -680,6 +694,10 @@ async function handleTrack(track) {
     if (rpcClient) await rpcClient.clearActivity().catch(() => {});
     return;
   }
+  if (missingTrackTimer) {
+    clearTimeout(missingTrackTimer);
+    missingTrackTimer = null;
+  }
   if (!isSupportedPlatform(track.platform)) {
     debugLog('track.ignored_unsupported_source', { title: track.title, platform: track.platform, source: track.source });
     await handleTrack(null);
@@ -687,8 +705,10 @@ async function handleTrack(track) {
   }
   const sameTrack = currentTrack && currentTrack.title === track.title && currentTrack.artist === track.artist && currentTrack.platform === track.platform;
   const browserName = PLATFORM_DEFINITIONS.find((item) => item.key === 'browser').name;
+  const browserSource = (value) => /chrome|edge|firefox|opera|brave|vivaldi|yandex/i.test(String(value || ''));
   const isBrowserDowngrade = currentTrack && track.platform === browserName && currentTrack.platform !== browserName &&
-    currentTrack.title === track.title && currentTrack.artist === track.artist;
+    browserSource(currentTrack.source) && browserSource(track.source) &&
+    (currentTrack.title === track.title && currentTrack.artist === track.artist || Date.now() - currentTrackDetectedAt < 12000);
   if (isBrowserDowngrade) {
     // Chrome sometimes loses the tab title for a polling cycle. Keep a verified
     // music platform rather than publishing a second, generic browser activity.
@@ -719,6 +739,7 @@ async function handleTrack(track) {
       discordArt: undefined,
       url: undefined,
     };
+    currentTrackDetectedAt = Date.now();
     clearTimeout(presenceRetryTimer);
     presenceRetryTimer = null;
     presenceRetryAttempt = 0;
