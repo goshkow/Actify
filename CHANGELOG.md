@@ -34,6 +34,12 @@ All notable changes to Actify are documented here.
 - Initial beta release preparation.
 - Discord Rich Presence for music and media sources.
 - Installer and portable Windows packages.
+## [0.1.0-beta.6]
+
+- Improved browser media detection using the active tab URL.
+- Improved VK Video, Kick, SoundCloud, RUTUBE and Kinopoisk detection.
+- Added browser-window URL diagnostics and better focus-loss handling.
+
 ## [0.1.0-beta.5]
 
 - Исправлено распознавание VK Видео, RUTUBE, Кинопоиска, Twitch и Kick в браузере.

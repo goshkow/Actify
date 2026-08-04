@@ -116,8 +116,10 @@ static string ReadBrowserUrl(IntPtr handle)
     {
         var root = AutomationElement.FromHandle(handle);
         if (root is null) return string.Empty;
-        var edits = root.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+        var edits = root.FindAll(TreeScope.Descendants, new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ComboBox)));
+        string? urlCandidate = null;
         foreach (AutomationElement edit in edits)
         {
             var automationId = edit.Current.AutomationId ?? string.Empty;
@@ -130,8 +132,14 @@ static string ReadBrowserUrl(IntPtr handle)
             if (!edit.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern)) continue;
             var value = ((ValuePattern)pattern).Current.Value?.Trim() ?? string.Empty;
             if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
-                return uri.ToString();
+            {
+                if (automationId.Equals("addressEditBox", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("address", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("адрес", StringComparison.OrdinalIgnoreCase)) return uri.ToString();
+                urlCandidate ??= uri.ToString();
+            }
         }
+        return urlCandidate ?? string.Empty;
     }
     catch { }
     return string.Empty;
@@ -336,12 +344,21 @@ static extern IntPtr GetWindow(IntPtr hWnd, uint command);
 static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
 var outputDirectory = args.Length > 0 ? args[0] : Path.Combine(Path.GetTempPath(), "Actify");
+if (args.Contains("--browser-test"))
+{
+    foreach (var window in BrowserWindows())
+        Console.WriteLine(JsonSerializer.Serialize(new { title = window.Title, url = window.Url, platform = PlatformFromSource("chrome.exe", window.Url) }));
+    return;
+}
 if (args.Contains("--self-test"))
 {
     var cases = new (string Source, string Context, string Expected)[]
     {
         ("chrome.exe", "track — SoundCloud soundcloud.com", "SoundCloud"),
         ("chrome.exe", "open.spotify.com", "Spotify"),
+        ("chrome.exe", "music.apple.com", "Apple Music"),
+        ("chrome.exe", "music.youtube.com", "YouTube Music"),
+        ("chrome.exe", "www.youtube.com/watch?v=test", "YouTube"),
         ("chrome.exe", "music.yandex.ru", "Яндекс Музыка"),
         ("chrome.exe", "vkvideo.ru", "VK Видео"),
         ("chrome.exe", "VK Видео — смотреть онлайн бесплатно", "VK Видео"),
