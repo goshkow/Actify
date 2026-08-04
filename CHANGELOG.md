@@ -34,6 +34,12 @@ All notable changes to Actify are documented here.
 - Initial beta release preparation.
 - Discord Rich Presence for music and media sources.
 - Installer and portable Windows packages.
+## [0.1.0-beta.7]
+
+- Fixed SoundCloud artist parsing from direct track metadata.
+- Added direct browser-page metadata for VK Video and RUTUBE.
+- Preserved the verified platform when Windows emits a duplicate browser session.
+
 ## [0.1.0-beta.6]
 
 - Improved browser media detection using the active tab URL.

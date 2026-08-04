@@ -182,7 +182,13 @@ static bool IsBrowserSource(string source) =>
     Regex.IsMatch(source ?? string.Empty, "chrome|edge|firefox|opera|brave|vivaldi|yandex", RegexOptions.IgnoreCase);
 
 static string BrowserCacheKey(string source, string title, string artist, string album) =>
-    $"{source}\u0000{title}\u0000{artist}\u0000{album}";
+    $"{source}\u0000{title}";
+
+static string? ExtractUrl(string value)
+{
+    var match = Regex.Match(value ?? string.Empty, @"https?://[^\s]+", RegexOptions.IgnoreCase);
+    return match.Success ? match.Value.TrimEnd(')', ']', '}', '"', '\'') : null;
+}
 
 static string PlatformFromSource(string source, string windowTitle)
 {
@@ -312,6 +318,7 @@ async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSessionMa
             album,
             platform,
             source,
+            sourceUrl = ExtractUrl(metadataContext),
             site = DomainFromMetadata(metadataContext),
             art,
             paused,

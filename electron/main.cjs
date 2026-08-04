@@ -486,7 +486,8 @@ async function resolveVideoWebMetadata(track) {
     'Disney+': `https://www.disneyplus.com/search?q=${query}`,
     Netflix: `https://www.netflix.com/search?q=${query}`,
   };
-  const searchUrl = targets[track.platform];
+  const sourceUrl = isPlatformSourceUrl(track.platform, track.sourceUrl) ? track.sourceUrl : null;
+  const searchUrl = sourceUrl || targets[track.platform];
   if (!searchUrl) return null;
   try {
     let response = await networkFetch(searchUrl, { headers: { 'User-Agent': `Actify/${app.getVersion()}` } });
@@ -508,6 +509,38 @@ async function resolveVideoWebMetadata(track) {
     return { url: canonical, art: art || null, album: null, title: generic ? null : title };
   } catch (error) {
     debugLog('metadata.web_provider_error', { platform: track.platform, title: track.title, error: String(error) });
+    return null;
+  }
+}
+
+function isPlatformSourceUrl(platform, value) {
+  if (!value) return false;
+  try {
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, '');
+    const hosts = {
+      'VK Р’РёРґРµРѕ': ['vkvideo.ru', 'vk.com'],
+      Rutube: ['rutube.ru'],
+      'РљРёРЅРѕРїРѕРёСЃРє': ['kinopoisk.ru'],
+      Twitch: ['twitch.tv'],
+      Kick: ['kick.com'],
+      SoundCloud: ['soundcloud.com'],
+    }[platform] || [];
+    return hosts.some((item) => host === item || host.endsWith(`.${item}`));
+  } catch { return false; }
+}
+
+async function resolveSoundCloudPageMetadata(track) {
+  if (!isPlatformSourceUrl('SoundCloud', track.sourceUrl)) return null;
+  try {
+    const html = await (await networkFetch(track.sourceUrl, { headers: { 'User-Agent': `Actify/${app.getVersion()}` } })).text();
+    const artist = html.match(/"publisher_metadata"\s*:\s*\{[\s\S]{0,700}?"artist"\s*:\s*"([^"]+)"/i)?.[1];
+    const title = htmlMeta(html, 'og:title');
+    const art = htmlMeta(html, 'og:image') || htmlMeta(html, 'twitter:image');
+    const canonical = htmlMeta(html, 'og:url') || track.sourceUrl;
+    if (!artist && !title && !art) return null;
+    return { artist: artist ? decodeHtml(artist) : null, title: title || null, art, url: canonical, album: null };
+  } catch (error) {
+    debugLog('metadata.soundcloud_page_error', { title: track.title, url: track.sourceUrl, error: String(error) });
     return null;
   }
 }
@@ -550,6 +583,7 @@ function startMediaBridge() {
 async function resolveTrackInfo(track) {
   const query = encodeURIComponent(`${track.title} ${track.artist}`);
   const info = { url: null, art: null, album: null };
+  if (track.sourceUrl) info.url = track.sourceUrl;
   try {
     if (track.platform === 'Яндекс Музыка') {
       const result = await (await networkFetch(`https://api.music.yandex.net/search?text=${query}&type=track&page=0`)).json();
@@ -590,6 +624,14 @@ async function resolveTrackInfo(track) {
       }
     }
     if (track.platform === 'SoundCloud') {
+      const page = await resolveSoundCloudPageMetadata(track);
+      if (page) {
+        info.art = page.art || info.art;
+        info.url = page.url || info.url;
+        if (page.album) info.album = page.album;
+        if (page.artist) info.artist = page.artist;
+        return info;
+      }
       const clientId = await getSoundCloudClientId();
       if (clientId) {
         const result = await (await networkFetch(`https://api-v2.soundcloud.com/search/tracks?q=${query}&limit=1&client_id=${clientId}`)).json();
@@ -640,6 +682,7 @@ function resolveAndApplyTrackMetadata(track, trackKey, attempt = 0) {
     if (actualKey !== trackKey) return;
     currentTrack = {
       ...currentTrack,
+      artist: resolved.artist || currentTrack.artist,
       album: currentTrack.album || resolved.album || undefined,
       art: localArtUrl() || resolved.art || currentTrack.art || undefined,
       discordArt: resolved.art || currentTrack.discordArt || undefined,
@@ -709,7 +752,8 @@ async function handleTrack(track) {
   const browserSource = (value) => /chrome|edge|firefox|opera|brave|vivaldi|yandex/i.test(String(value || ''));
   const isBrowserDowngrade = currentTrack && track.platform === browserName && currentTrack.platform !== browserName &&
     browserSource(currentTrack.source) && browserSource(track.source) &&
-    (currentTrack.title === track.title && currentTrack.artist === track.artist || Date.now() - currentTrackDetectedAt < 12000);
+    (currentTrack.title === track.title && (currentTrack.artist === track.artist || sameSourcePage(currentTrack.sourceUrl, track.sourceUrl)) ||
+      sameSourcePage(currentTrack.sourceUrl, track.sourceUrl) || Date.now() - currentTrackDetectedAt < 12000);
   if (isBrowserDowngrade) {
     // Chrome sometimes loses the tab title for a polling cycle. Keep a verified
     // music platform rather than publishing a second, generic browser activity.
@@ -719,6 +763,7 @@ async function handleTrack(track) {
       durationMs: track.durationMs,
       paused: Boolean(track.paused),
       site: track.site || currentTrack.site,
+      sourceUrl: track.sourceUrl || currentTrack.sourceUrl,
       art: localArtUrl() || currentTrack.art || undefined,
     };
     debugLog('track.browser_downgrade_ignored', { title: track.title, platform: currentTrack.platform });
@@ -728,6 +773,7 @@ async function handleTrack(track) {
     durationMs: track.durationMs,
     paused: Boolean(track.paused),
     site: track.site || currentTrack.site,
+    sourceUrl: track.sourceUrl || currentTrack.sourceUrl,
     album: track.album || currentTrack.album,
     art: localArtUrl() || currentTrack.art || undefined,
   };
@@ -739,6 +785,7 @@ async function handleTrack(track) {
       art: localArtUrl() || undefined,
       discordArt: undefined,
       url: undefined,
+      sourceUrl: track.sourceUrl || undefined,
     };
     currentTrackDetectedAt = Date.now();
     clearTimeout(presenceRetryTimer);
@@ -784,6 +831,12 @@ async function handleTrack(track) {
   const desiredClientId = discordClientIdFor(currentTrack.platform);
   if (!rpcClient || activeDiscordClientId !== desiredClientId) await connectDiscord(desiredClientId).catch(() => {});
   if (rpcClient && (currentTrack.durationMs > 0 || isLivePlatform(currentTrack.platform))) await setPresence(null, currentTrack).catch(() => {});
+}
+
+function sameSourcePage(left, right) {
+  if (!left || !right) return false;
+  try { return new URL(left).hostname === new URL(right).hostname && new URL(left).pathname === new URL(right).pathname; }
+  catch { return false; }
 }
 
 function connectDiscord(clientIdOverride) {
