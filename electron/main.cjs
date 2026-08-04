@@ -674,6 +674,7 @@ async function handleTrack(track) {
       if (missingTrackTimer) clearTimeout(missingTrackTimer);
       missingTrackTimer = setTimeout(() => {
         missingTrackTimer = null;
+        currentTrack = null;
         handleTrack(null).catch(() => {});
       }, 5000);
       debugLog('bridge.empty_grace_period', { title: currentTrack.title, platform: currentTrack.platform });
