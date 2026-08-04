@@ -25,6 +25,7 @@ let discordConnectPromise = null;
 let discordStatus = { connected: false, clientId: null };
 let pausedClearTimer = null;
 let tray = null;
+let lastWindowOpenAt = 0;
 let isQuitting = false;
 const metadataRetryTimers = new Map();
 const artDirectory = path.join(app.getPath('userData'), 'art');
@@ -230,10 +231,13 @@ function appIconPath() {
 }
 
 function showMainWindow() {
-  if (!mainWindow) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const now = Date.now();
+  if (now - lastWindowOpenAt < 250) return;
+  lastWindowOpenAt = now;
   if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  if (!mainWindow.isFocused()) mainWindow.focus();
 }
 
 function createTray() {
