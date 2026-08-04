@@ -139,7 +139,18 @@ button { border: 0; color: inherit; font: inherit; cursor: pointer; }
 .language-card select { min-width: 118px; padding: 7px 28px 7px 9px; border: 1px solid #3b424d; border-radius: 8px; outline: 0; color: #eef0f3; background: #252a33; font: inherit; font-size: 10px; cursor: pointer; }
 .language-card select:focus { border-color: #b47ad2; box-shadow: 0 0 0 2px #b47ad233; }
 .update-card-priority { margin-bottom: 10px; }
+.settings-group { display: grid; gap: 10px; }
+.settings-group + .settings-group { margin-top: 9px; }
+.settings-group h2 { margin: 8px 2px 0; color: #aeb4bf; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
 .platform-groups { display: grid; gap: 18px; padding-bottom: 8px; }
 .platform-group { display: grid; gap: 8px; }
 .platform-group h2 { margin: 0 2px; color: #aeb4bf; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+
+/* Keep overlays inside the rounded application surface and use one subtle scrollbar everywhere. */
+.modal-backdrop { position: absolute; inset: 8px; overflow: hidden; border-radius: 12px; padding: 20px; background: #080a0dcc; }
+.main-content, .update-notes { scrollbar-width: thin; scrollbar-color: #3a404b transparent; }
+.main-content::-webkit-scrollbar, .update-notes::-webkit-scrollbar { width: 4px; height: 4px; }
+.main-content::-webkit-scrollbar-track, .update-notes::-webkit-scrollbar-track { background: transparent; }
+.main-content::-webkit-scrollbar-thumb, .update-notes::-webkit-scrollbar-thumb { border: 0; border-radius: 999px; background: #3a404b; }
+.main-content::-webkit-scrollbar-thumb:hover, .update-notes::-webkit-scrollbar-thumb:hover { background: #555d6b; }
 .platform-browser-group { margin-bottom: 2px; }

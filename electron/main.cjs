@@ -238,11 +238,13 @@ async function applyUpdate(_event, update = {}) {
   fs.writeFileSync(payloadPath, Buffer.from(await response.arrayBuffer()));
   const ps = (value) => `'${String(value).replace(/'/g, "''")}'`;
   const scriptPath = path.join(updateDirectory, 'update.ps1');
+  const restartPath = app.getPath('exe');
   const installedScript = [
     `$pidToWait = ${process.pid}`,
     `Wait-Process -Id $pidToWait -ErrorAction SilentlyContinue`,
     `Start-Process -FilePath ${ps(payloadPath)} -ArgumentList '/S' -Wait -WindowStyle Hidden`,
-    `Start-Process -FilePath ${ps(process.execPath)} -WindowStyle Hidden`,
+    `Start-Process -FilePath ${ps(restartPath)} -WindowStyle Hidden`,
+    `Start-Sleep -Milliseconds 800`,
     `Remove-Item -LiteralPath ${ps(updateDirectory)} -Recurse -Force -ErrorAction SilentlyContinue`,
   ];
   const portableScript = [
@@ -257,7 +259,7 @@ async function applyUpdate(_event, update = {}) {
     `Remove-Item -LiteralPath ${ps(updateDirectory)} -Recurse -Force -ErrorAction SilentlyContinue`,
   ];
   fs.writeFileSync(scriptPath, `${(portableExecutable ? portableScript : installedScript).join('\r\n')}\r\n`, 'utf8');
-  debugLog('update.downloaded', { version: update.latestVersion, path: payloadPath, portable: Boolean(portableExecutable) });
+  debugLog('update.downloaded', { version: update.latestVersion, path: payloadPath, portable: Boolean(portableExecutable), restartPath });
   isQuitting = true;
   spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath], { detached: true, windowsHide: true, stdio: 'ignore' }).unref();
   setTimeout(() => app.quit(), 250);

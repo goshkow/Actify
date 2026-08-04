@@ -34,3 +34,8 @@ All notable changes to Actify are documented here.
 - Initial beta release preparation.
 - Discord Rich Presence for music and media sources.
 - Installer and portable Windows packages.
+## [0.1.0-beta.5]
+
+- Исправлено затемнение модальных окон и обновление приложения.
+- Добавлена компактная scrollbar-пилюля.
+- Настройки разделены на приложение и интеграцию с Discord.
