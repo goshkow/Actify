@@ -54,7 +54,7 @@ FunctionEnd
 Function ActifyFinishLeave
   ${NSD_GetState} $ActifyFinishStartupCheckbox $0
   ${If} $0 == ${BST_CHECKED}
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Actify" '"$INSTDIR\${APP_FILENAME}.exe" --hidden'
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Actify" '"$INSTDIR\${APP_FILENAME}.exe"'
   ${Else}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Actify"
   ${EndIf}

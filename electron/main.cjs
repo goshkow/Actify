@@ -41,6 +41,7 @@ const CONFIG_DEFAULTS = Object.freeze({
   shareActify: true,
   minimizeToTray: true,
   launchAtStartup: false,
+  launchInTrayAtStartup: false,
   autoCheckUpdates: true,
   includeBetaUpdates: app.getVersion().includes('-beta'),
   updateRepository: 'goshkow/Actify',
@@ -256,7 +257,12 @@ function writeConfig(config) {
 }
 
 function applyLoginItemSetting(enabled) {
-  app.setLoginItemSettings({ openAtLogin: Boolean(enabled), path: process.execPath });
+  const config = readConfig();
+  app.setLoginItemSettings({
+    openAtLogin: Boolean(enabled),
+    path: process.execPath,
+    args: config.launchInTrayAtStartup ? ['--hidden'] : [],
+  });
 }
 
 function appIconPath() {
@@ -741,6 +747,7 @@ function createWindow() {
     backgroundColor: '#00000000',
     hasShadow: false,
     icon: appIconPath(),
+    show: !process.argv.includes('--hidden'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
   });
   mainWindow.setMenuBarVisibility(false);
@@ -772,7 +779,7 @@ app.whenReady().then(async () => {
     const config = { ...readConfig(), ...(patch || {}) };
     if (patch.blockedDomains) config.blockedDomains = [...new Set(patch.blockedDomains.map((item) => String(item).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]).filter(Boolean))];
     writeConfig(config);
-    if (Object.prototype.hasOwnProperty.call(patch, 'launchAtStartup')) applyLoginItemSetting(config.launchAtStartup);
+    if (Object.prototype.hasOwnProperty.call(patch, 'launchAtStartup') || Object.prototype.hasOwnProperty.call(patch, 'launchInTrayAtStartup')) applyLoginItemSetting(config.launchAtStartup);
     if (currentTrack) {
       lastPresenceSignature = '';
       if (currentTrack.paused && !shouldShowPausedTrack()) {
