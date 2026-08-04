@@ -653,7 +653,7 @@ async function setPresence(_event, payload) {
           if ((payload.platform === 'YouTube' ? shouldShowWatchButton() : shouldShowListenButton()) && payload.url) {
             buttons.push({ label: payload.platform === 'YouTube' ? 'Смотреть' : 'Слушать', url: payload.url });
           }
-          if (shouldShareActify()) buttons.push({ label: 'Actify', url: 'https://www.google.com/' });
+          if (shouldShareActify()) buttons.push({ label: 'Actify', url: 'https://github.com/goshkow/Actify' });
           return buttons.length ? { buttons } : {};
         })(),
         ...(payload.paused
