@@ -43,7 +43,11 @@ static string TrackWindowTitle(string title, string artist, string album)
         var hasPlatform = value.Contains("yandex") || value.Contains("яндекс музыка") || value.Contains("apple music") ||
                           value.Contains("music.apple") || value.Contains("soundcloud") || value.Contains("soundcloud.com") ||
                           value.Contains("youtube music") ||
-                          value.Contains("music.youtube") || value.Contains("music.yandex");
+                          value.Contains("music.youtube") || value.Contains("music.yandex") ||
+                          value.Contains("vk видео") || value.Contains("vkvideo") || value.Contains("vk.com/video") ||
+                          value.Contains("vk музыка") || value.Contains("vk.com/music") || value.Contains("vk.com/audio") ||
+                          value.Contains("amazon music") || value.Contains("music.amazon") || value.Contains("deezer") ||
+                          value.Contains("tidal") || value.Contains("сбер звук") || value.Contains("zvuk");
         if (hasTrack && hasPlatform)
         {
             found = windowTitle;
@@ -61,6 +65,12 @@ static string PlatformFromSource(string source, string windowTitle)
     if (value.Contains("music.apple") || value.Contains("apple music")) return "Apple Music";
     if (value.Contains("soundcloud.com") || value.Contains("soundcloud")) return "SoundCloud";
     if (value.Contains("music.youtube") || value.Contains("youtube music")) return "YouTube Music";
+    if (value.Contains("vkvideo") || value.Contains("vk.com/video") || value.Contains("vk видео")) return "VK Видео";
+    if (value.Contains("vk музыка") || value.Contains("vk.com/music") || value.Contains("vk.com/audio")) return "VK Музыка";
+    if (value.Contains("music.amazon") || value.Contains("amazon music")) return "Amazon Music";
+    if (value.Contains("deezer")) return "Deezer";
+    if (value.Contains("tidal")) return "Tidal";
+    if (value.Contains("zvuk") || value.Contains("сбер звук") || value.Contains("sber zvuk")) return "Сбер Звук";
     if (value.Contains("yandex")) return "Яндекс Музыка";
     if (value.Contains("applemusic") || value.Contains("apple.music")) return "Apple Music";
     if (value.Contains("ytmusic")) return "YouTube Music";

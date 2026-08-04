@@ -25,7 +25,9 @@ You are always in control of what gets shared. Enable only the platforms you wan
 ## Features
 
 - Music support for Yandex Music, Apple Music, SoundCloud, and YouTube Music.
+- Music support for VK Music, Amazon Music, Deezer, Tidal, and Sber Zvuk.
 - Separate support for regular YouTube videos.
+- Separate support for VK Video.
 - Browser media detection for supported websites and other browser activity.
 - Track and video title, artist or channel, album, artwork, duration, and playback progress.
 - Pause-aware status updates and timeline synchronization.

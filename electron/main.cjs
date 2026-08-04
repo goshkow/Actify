@@ -66,6 +66,12 @@ const DEFAULT_DISCORD_CLIENT_IDS = Object.freeze({
   SoundCloud: '1534006054495453226',
   'YouTube Music': '1534006353062924330',
   YouTube: '1534046787969486918',
+  'VK Видео': '1534280780367397035',
+  'VK Музыка': '1534281158697943160',
+  'Amazon Music': '1534282411368644638',
+  Deezer: '153428261328650254',
+  Tidal: '1534282981097865237',
+  'Сбер Звук': '1534283419209437224',
   'Медиаплеер': '1534004712423030904',
 });
 
@@ -76,7 +82,17 @@ const PLATFORM_DEFINITIONS = Object.freeze([
   { key: 'soundcloud', name: 'SoundCloud', clientId: DEFAULT_DISCORD_CLIENT_IDS.SoundCloud, homeUrl: 'https://soundcloud.com/' },
   { key: 'youtube', name: 'YouTube Music', clientId: DEFAULT_DISCORD_CLIENT_IDS['YouTube Music'], homeUrl: 'https://music.youtube.com/' },
   { key: 'youtube-video', name: 'YouTube', clientId: DEFAULT_DISCORD_CLIENT_IDS.YouTube, homeUrl: 'https://www.youtube.com/' },
+  { key: 'vk-video', name: 'VK Видео', clientId: DEFAULT_DISCORD_CLIENT_IDS['VK Видео'], homeUrl: 'https://vkvideo.ru/' },
+  { key: 'vk-music', name: 'VK Музыка', clientId: DEFAULT_DISCORD_CLIENT_IDS['VK Музыка'], homeUrl: 'https://vk.com/music' },
+  { key: 'amazon-music', name: 'Amazon Music', clientId: DEFAULT_DISCORD_CLIENT_IDS['Amazon Music'], homeUrl: 'https://music.amazon.com/' },
+  { key: 'deezer', name: 'Deezer', clientId: DEFAULT_DISCORD_CLIENT_IDS.Deezer, homeUrl: 'https://www.deezer.com/' },
+  { key: 'tidal', name: 'Tidal', clientId: DEFAULT_DISCORD_CLIENT_IDS.Tidal, homeUrl: 'https://tidal.com/' },
+  { key: 'sber-zvuk', name: 'Сбер Звук', clientId: DEFAULT_DISCORD_CLIENT_IDS['Сбер Звук'], homeUrl: 'https://zvuk.com/' },
 ]);
+
+function isVideoPlatform(platform) {
+  return platform === 'YouTube' || platform === 'VK Видео';
+}
 
 function platformEnabled(platform) {
   const enabled = readConfig().platformsEnabled;
@@ -437,6 +453,12 @@ async function resolveTrackInfo(track) {
     'SoundCloud': `https://soundcloud.com/search?q=${query}`,
     'YouTube Music': `https://music.youtube.com/search?q=${query}`,
     YouTube: `https://www.youtube.com/results?search_query=${query}`,
+    'VK Видео': `https://vkvideo.ru/search?q=${query}`,
+    'VK Музыка': `https://vk.com/audio?q=${query}`,
+    'Amazon Music': `https://music.amazon.com/search/${query}`,
+    Deezer: `https://www.deezer.com/search/${query}`,
+    Tidal: `https://tidal.com/search?q=${query}`,
+    'Сбер Звук': `https://zvuk.com/search?query=${query}`,
     'Браузер': `https://www.google.com/search?q=${query}`,
     'Медиаплеер': `https://www.google.com/search?q=${query}`,
   };
@@ -648,14 +670,14 @@ async function setPresence(_event, payload) {
     await rpcClient.request('SET_ACTIVITY', {
       pid: process.pid,
       activity: {
-        type: payload.platform === 'YouTube' ? 3 : 2,
+         type: isVideoPlatform(payload.platform) ? 3 : 2,
         details: payload.title,
         state: payload.artist || 'Неизвестный исполнитель',
         ...(assets ? { assets } : {}),
         ...(() => {
           const buttons = [];
-          if ((payload.platform === 'YouTube' ? shouldShowWatchButton() : shouldShowListenButton()) && payload.url) {
-            buttons.push({ label: payload.platform === 'YouTube' ? 'Смотреть' : 'Слушать', url: payload.url });
+          if ((isVideoPlatform(payload.platform) ? shouldShowWatchButton() : shouldShowListenButton()) && payload.url) {
+            buttons.push({ label: isVideoPlatform(payload.platform) ? 'Смотреть' : 'Слушать', url: payload.url });
           }
           if (shouldShareActify()) buttons.push({ label: 'Actify', url: 'https://github.com/goshkow/Actify' });
           return buttons.length ? { buttons } : {};

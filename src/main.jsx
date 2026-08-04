@@ -11,6 +11,12 @@ const platformDefaults = [
   { key: 'soundcloud', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', fallbackIconUrl: './platform-icons/soundcloud.png' },
   { key: 'youtube', name: 'YouTube Music', homeUrl: 'https://music.youtube.com/', fallbackIconUrl: './platform-icons/youtube.png' },
   { key: 'youtube-video', name: 'YouTube', homeUrl: 'https://www.youtube.com/', fallbackIconUrl: './platform-icons/youtube-video.png' },
+  { key: 'vk-video', name: 'VK Видео', homeUrl: 'https://vkvideo.ru/', fallbackIconUrl: './platform-icons/vk-video.png' },
+  { key: 'vk-music', name: 'VK Музыка', homeUrl: 'https://vk.com/music', fallbackIconUrl: './platform-icons/vk-music.png' },
+  { key: 'amazon-music', name: 'Amazon Music', homeUrl: 'https://music.amazon.com/', fallbackIconUrl: './platform-icons/amazon-music.png' },
+  { key: 'deezer', name: 'Deezer', homeUrl: 'https://www.deezer.com/', fallbackIconUrl: './platform-icons/deezer.svg' },
+  { key: 'tidal', name: 'Tidal', homeUrl: 'https://tidal.com/', fallbackIconUrl: './platform-icons/tidal.png' },
+  { key: 'sber-zvuk', name: 'Сбер Звук', homeUrl: 'https://zvuk.com/', fallbackIconUrl: './platform-icons/sber-zvuk.png' },
 ];
 
 const copy = {
@@ -81,10 +87,17 @@ const platformNames = {
   SoundCloud: { ru: 'SoundCloud', en: 'SoundCloud' },
   'YouTube Music': { ru: 'YouTube Music', en: 'YouTube Music' },
   YouTube: { ru: 'YouTube', en: 'YouTube' },
+  'VK Видео': { ru: 'VK Видео', en: 'VK Video' },
+  'VK Музыка': { ru: 'VK Музыка', en: 'VK Music' },
+  'Amazon Music': { ru: 'Amazon Music', en: 'Amazon Music' },
+  Deezer: { ru: 'Deezer', en: 'Deezer' },
+  Tidal: { ru: 'Tidal', en: 'Tidal' },
+  'Сбер Звук': { ru: 'Сбер Звук', en: 'Sber Zvuk' },
 };
 
 function tx(locale, key) { return copy[locale]?.[key] || copy.en[key] || key; }
 function platformLabel(name, locale) { return platformNames[name]?.[locale] || name; }
+function isVideoPlatform(name) { return name === 'YouTube' || name === 'VK Видео'; }
 function systemLocale() { return String(navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en'; }
 
 function formatTime(value) {
@@ -135,7 +148,7 @@ function Progress({ track, progress, locale }) {
 
 function DiscordPreview({ track, progress, locale, showListenButton, showWatchButton, shareActify }) {
   if (!track) return null;
-  const isVideo = track.platform === 'YouTube';
+  const isVideo = isVideoPlatform(track.platform);
   const verb = isVideo ? (locale === 'ru' ? 'Смотрит' : 'Watching') : (locale === 'ru' ? 'Слушает' : 'Listening to');
   const action = isVideo ? tx(locale, 'watch') : tx(locale, 'listen');
   const showAction = isVideo ? showWatchButton : showListenButton;
@@ -272,7 +285,7 @@ function App() {
   }
 
   const isEmpty = !track;
-  const isVideo = track?.platform === 'YouTube';
+  const isVideo = isVideoPlatform(track?.platform);
   const mediaType = isVideo ? tx(locale, 'video') : track?.platform ? tx(locale, 'track') : tx(locale, 'media');
   const pageTitle = activeNav === 'now' ? tx(locale, 'now') : activeNav === 'platforms' ? tx(locale, 'platforms') : tx(locale, 'settings');
   const pageHint = activeNav === 'now' ? '' : activeNav === 'platforms' ? tx(locale, 'platformsHint') : tx(locale, 'settingsHint');
