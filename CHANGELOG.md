@@ -2,6 +2,17 @@
 
 All notable changes to Actify are documented here.
 
+## [0.1.0-beta.4] - 2026-08-05
+
+### Added
+
+- Spotify, Twitch, Kick, Trovo, Rutube, Disney+, Netflix and Kinopoisk.
+- Platform groups and automated integration checks.
+
+### Fixed
+
+- Update checks when the GitHub API limit is unavailable.
+
 ## [0.1.0-beta.3] - 2026-08-05
 
 ### Fixed

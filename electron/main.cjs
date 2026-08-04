@@ -75,6 +75,14 @@ const DEFAULT_DISCORD_CLIENT_IDS = Object.freeze({
   Deezer: '1534282613286502541',
   Tidal: '1534282981097865237',
   'Сбер Звук': '1534283419209437224',
+  Twitch: '1534302014228529283',
+  Kick: '1534302251844108328',
+  Trovo: '1534302497185730620',
+  Rutube: '1534303756521443521',
+  Spotify: '1534303995655622867',
+  'Disney+': '1534304325570924564',
+  Netflix: '1534304578919469116',
+  'Кинопоиск': '1534304758175891737',
   'Медиаплеер': '1534004712423030904',
 });
 
@@ -91,10 +99,18 @@ const PLATFORM_DEFINITIONS = Object.freeze([
   { key: 'deezer', name: 'Deezer', clientId: DEFAULT_DISCORD_CLIENT_IDS.Deezer, homeUrl: 'https://www.deezer.com/' },
   { key: 'tidal', name: 'Tidal', clientId: DEFAULT_DISCORD_CLIENT_IDS.Tidal, homeUrl: 'https://tidal.com/' },
   { key: 'sber-zvuk', name: 'Сбер Звук', clientId: DEFAULT_DISCORD_CLIENT_IDS['Сбер Звук'], homeUrl: 'https://zvuk.com/' },
+  { key: 'spotify', name: 'Spotify', clientId: DEFAULT_DISCORD_CLIENT_IDS.Spotify, homeUrl: 'https://open.spotify.com/' },
+  { key: 'rutube', name: 'Rutube', clientId: DEFAULT_DISCORD_CLIENT_IDS.Rutube, homeUrl: 'https://rutube.ru/' },
+  { key: 'disney-plus', name: 'Disney+', clientId: DEFAULT_DISCORD_CLIENT_IDS['Disney+'], homeUrl: 'https://www.disneyplus.com/' },
+  { key: 'netflix', name: 'Netflix', clientId: DEFAULT_DISCORD_CLIENT_IDS.Netflix, homeUrl: 'https://www.netflix.com/' },
+  { key: 'kinopoisk', name: 'Кинопоиск', clientId: DEFAULT_DISCORD_CLIENT_IDS['Кинопоиск'], homeUrl: 'https://www.kinopoisk.ru/' },
+  { key: 'twitch', name: 'Twitch', clientId: DEFAULT_DISCORD_CLIENT_IDS.Twitch, homeUrl: 'https://www.twitch.tv/' },
+  { key: 'kick', name: 'Kick', clientId: DEFAULT_DISCORD_CLIENT_IDS.Kick, homeUrl: 'https://kick.com/' },
+  { key: 'trovo', name: 'Trovo', clientId: DEFAULT_DISCORD_CLIENT_IDS.Trovo, homeUrl: 'https://trovo.live/' },
 ]);
 
 function isVideoPlatform(platform) {
-  return platform === 'YouTube' || platform === 'VK Видео';
+  return ['YouTube', 'VK Видео', 'Rutube', 'Disney+', 'Netflix', 'Кинопоиск', 'Twitch', 'Kick', 'Trovo'].includes(platform);
 }
 
 function platformEnabled(platform) {
@@ -178,14 +194,35 @@ async function checkForUpdates() {
   const config = readConfig();
   const repository = String(config.updateRepository || process.env.ACTIFY_UPDATE_REPOSITORY || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
   if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) return { status: 'unconfigured', version: app.getVersion() };
-  const response = await networkFetch(`https://api.github.com/repos/${repository}/releases`);
-  const releases = await response.json();
+  let releases;
+  try {
+    const response = await networkFetch(`https://api.github.com/repos/${repository}/releases?per_page=20`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': `Actify/${app.getVersion()}` } });
+    releases = await response.json();
+  } catch (error) {
+    debugLog('update.api_fallback', { error: String(error) });
+    const feed = await (await networkFetch(`https://github.com/${repository}/releases.atom`)).text();
+    releases = [...feed.matchAll(/<entry>[\s\S]*?<link[^>]+href="([^"]+)"[\s\S]*?<title>([^<]+)<\/title>[\s\S]*?<content[^>]*>([\s\S]*?)<\/content>[\s\S]*?<\/entry>/gi)].map((match) => {
+      const htmlUrl = decodeXml(match[1]);
+      const tag = decodeURIComponent(htmlUrl.split('/').pop() || '').trim();
+      return { tag_name: tag, draft: false, prerelease: /(?:beta|alpha|rc)/i.test(tag), body: stripHtml(decodeXml(match[3])), html_url: htmlUrl, assets: [] };
+    });
+  }
   const candidates = releases.filter((release) => !release.draft && (config.includeBetaUpdates || !release.prerelease));
   const newest = candidates.sort((a, b) => compareVersions(b.tag_name, a.tag_name))[0];
   if (!newest || compareVersions(newest.tag_name, app.getVersion()) <= 0) return { status: 'up-to-date', version: app.getVersion() };
+  const normalizedVersion = String(newest.tag_name).replace(/^v/, '');
+  const releaseBase = `https://github.com/${repository}/releases/download/${newest.tag_name}`;
   const setupAsset = newest.assets?.find((asset) => /-Setup\.exe$/i.test(asset.name));
   const portableAsset = newest.assets?.find((asset) => /portable\.zip$/i.test(asset.name));
-  return { status: 'available', version: app.getVersion(), latestVersion: newest.tag_name, notes: newest.body || '', url: newest.html_url, assetUrl: setupAsset?.browser_download_url || null, portableUrl: portableAsset?.browser_download_url || null, prerelease: Boolean(newest.prerelease) };
+  return { status: 'available', version: app.getVersion(), latestVersion: newest.tag_name, notes: newest.body || '', url: newest.html_url, assetUrl: setupAsset?.browser_download_url || `${releaseBase}/Actify-${normalizedVersion}-x64-Setup.exe`, portableUrl: portableAsset?.browser_download_url || `${releaseBase}/Actify-${normalizedVersion}-win-x64-portable.zip`, prerelease: Boolean(newest.prerelease) };
+}
+
+function decodeXml(value) {
+  return String(value || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+
+function stripHtml(value) {
+  return String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 async function applyUpdate(_event, update = {}) {
@@ -507,6 +544,14 @@ async function resolveTrackInfo(track) {
     Deezer: `https://www.deezer.com/search/${query}`,
     Tidal: `https://tidal.com/search?q=${query}`,
     'Сбер Звук': `https://zvuk.com/search?query=${query}`,
+    Spotify: `https://open.spotify.com/search/${query}`,
+    Twitch: `https://www.twitch.tv/search?term=${query}`,
+    Kick: `https://kick.com/search?query=${query}`,
+    Trovo: `https://trovo.live/search?query=${query}`,
+    Rutube: `https://rutube.ru/search/?query=${query}`,
+    'Disney+': `https://www.disneyplus.com/search?q=${query}`,
+    Netflix: `https://www.netflix.com/search?q=${query}`,
+    'Кинопоиск': `https://www.kinopoisk.ru/index.php?kp_query=${query}`,
     'Браузер': `https://www.google.com/search?q=${query}`,
     'Медиаплеер': `https://www.google.com/search?q=${query}`,
   };

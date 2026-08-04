@@ -23,7 +23,9 @@ Actify помогает показывать в Discord музыкальную �
 ## Возможности
 
 - Поддержка Яндекс Музыки, Apple Music, SoundCloud и YouTube Music.
-- Поддержка VK Музыки, Amazon Music, Deezer, Tidal и СберЗвука.
+- Поддержка VK Музыки, Amazon Music, Deezer, Tidal, СберЗвука и Spotify.
+- Просмотр Rutube, Netflix, Disney+ и Кинопоиска.
+- Трансляции Twitch, Kick и Trovo.
 - Отдельное распознавание обычных видео YouTube.
 - Отдельное распознавание видео VK.
 - Определение медиа-активности в браузере.

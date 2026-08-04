@@ -1,6 +1,6 @@
 {
   "name": "actify",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.4",
   "description": "Actify — автоматический Rich Presence для музыки",
   "author": "Actify",
   "private": true,
@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "electron": "concurrently \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "media:publish": "dotnet publish media-bridge/ShareMusic.MediaBridge.csproj -c Release -r win-x64 --self-contained true -o electron/resources/media-bridge",
+    "test:platforms": "dotnet run --project media-bridge/ShareMusic.MediaBridge.csproj -c Release -- --self-test && node scripts/test-platforms.cjs",
     "dist": "npm run build && npm run media:publish && electron-builder --win nsis portable --publish never",
     "dist:portable": "npm run dist && powershell -ExecutionPolicy Bypass -File scripts/package-portable.ps1",
     "dist:beta": "npm run dist:portable"

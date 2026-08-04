@@ -5,18 +5,26 @@ import actifyLogo from './assets/activify.svg';
 import './styles.css';
 
 const platformDefaults = [
-  { key: 'browser', name: 'Браузер', homeUrl: null, fallbackIconUrl: './platform-icons/browser.png' },
-  { key: 'yandex', name: 'Яндекс Музыка', homeUrl: 'https://music.yandex.ru/', fallbackIconUrl: './platform-icons/yandex.png' },
-  { key: 'apple', name: 'Apple Music', homeUrl: 'https://music.apple.com/', fallbackIconUrl: './platform-icons/apple.png' },
-  { key: 'soundcloud', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', fallbackIconUrl: './platform-icons/soundcloud.png' },
-  { key: 'youtube', name: 'YouTube Music', homeUrl: 'https://music.youtube.com/', fallbackIconUrl: './platform-icons/youtube.png' },
-  { key: 'youtube-video', name: 'YouTube', homeUrl: 'https://www.youtube.com/', fallbackIconUrl: './platform-icons/youtube-video.png' },
-  { key: 'vk-video', name: 'VK Видео', homeUrl: 'https://vkvideo.ru/', fallbackIconUrl: './platform-icons/vk-video.png' },
-  { key: 'vk-music', name: 'VK Музыка', homeUrl: 'https://vk.com/music', fallbackIconUrl: './platform-icons/vk-music.png' },
-  { key: 'amazon-music', name: 'Amazon Music', homeUrl: 'https://music.amazon.com/', fallbackIconUrl: './platform-icons/amazon-music.png' },
-  { key: 'deezer', name: 'Deezer', homeUrl: 'https://www.deezer.com/', fallbackIconUrl: './platform-icons/deezer.png' },
-  { key: 'tidal', name: 'Tidal', homeUrl: 'https://tidal.com/', fallbackIconUrl: './platform-icons/tidal.png' },
-  { key: 'sber-zvuk', name: 'Сбер Звук', homeUrl: 'https://zvuk.com/', fallbackIconUrl: './platform-icons/sber-zvuk.png' },
+  { key: 'browser', group: 'browser', name: 'Браузер', homeUrl: null, fallbackIconUrl: './platform-icons/browser.png' },
+  { key: 'yandex', group: 'music', name: 'Яндекс Музыка', homeUrl: 'https://music.yandex.ru/', fallbackIconUrl: './platform-icons/yandex.png' },
+  { key: 'apple', group: 'music', name: 'Apple Music', homeUrl: 'https://music.apple.com/', fallbackIconUrl: './platform-icons/apple.png' },
+  { key: 'soundcloud', group: 'music', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', fallbackIconUrl: './platform-icons/soundcloud.png' },
+  { key: 'youtube', group: 'music', name: 'YouTube Music', homeUrl: 'https://music.youtube.com/', fallbackIconUrl: './platform-icons/youtube.png' },
+  { key: 'vk-music', group: 'music', name: 'VK Музыка', homeUrl: 'https://vk.com/music', fallbackIconUrl: './platform-icons/vk-music.png' },
+  { key: 'amazon-music', group: 'music', name: 'Amazon Music', homeUrl: 'https://music.amazon.com/', fallbackIconUrl: './platform-icons/amazon-music.png' },
+  { key: 'deezer', group: 'music', name: 'Deezer', homeUrl: 'https://www.deezer.com/', fallbackIconUrl: './platform-icons/deezer.png' },
+  { key: 'tidal', group: 'music', name: 'Tidal', homeUrl: 'https://tidal.com/', fallbackIconUrl: './platform-icons/tidal.png' },
+  { key: 'sber-zvuk', group: 'music', name: 'Сбер Звук', homeUrl: 'https://zvuk.com/', fallbackIconUrl: './platform-icons/sber-zvuk.png' },
+  { key: 'spotify', group: 'music', name: 'Spotify', homeUrl: 'https://open.spotify.com/', fallbackIconUrl: './platform-icons/spotify.png' },
+  { key: 'youtube-video', group: 'video', name: 'YouTube', homeUrl: 'https://www.youtube.com/', fallbackIconUrl: './platform-icons/youtube-video.png' },
+  { key: 'vk-video', group: 'video', name: 'VK Видео', homeUrl: 'https://vkvideo.ru/', fallbackIconUrl: './platform-icons/vk-video.png' },
+  { key: 'rutube', group: 'video', name: 'Rutube', homeUrl: 'https://rutube.ru/', fallbackIconUrl: './platform-icons/rutube.png' },
+  { key: 'disney-plus', group: 'video', name: 'Disney+', homeUrl: 'https://www.disneyplus.com/', fallbackIconUrl: './platform-icons/disney-plus.png' },
+  { key: 'netflix', group: 'video', name: 'Netflix', homeUrl: 'https://www.netflix.com/', fallbackIconUrl: './platform-icons/netflix.png' },
+  { key: 'kinopoisk', group: 'video', name: 'Кинопоиск', homeUrl: 'https://www.kinopoisk.ru/', fallbackIconUrl: './platform-icons/kinopoisk.png' },
+  { key: 'twitch', group: 'streams', name: 'Twitch', homeUrl: 'https://www.twitch.tv/', fallbackIconUrl: './platform-icons/twitch.png' },
+  { key: 'kick', group: 'streams', name: 'Kick', homeUrl: 'https://kick.com/', fallbackIconUrl: './platform-icons/kick.png' },
+  { key: 'trovo', group: 'streams', name: 'Trovo', homeUrl: 'https://trovo.live/', fallbackIconUrl: './platform-icons/trovo.png' },
 ];
 
 const copy = {
@@ -47,7 +55,7 @@ const copy = {
     realTime: 'Обновление в реальном времени', realTimeHint: 'Название, исполнитель, обложка и таймлайн поступают из системной медиасессии Windows.',
     hideQuestion: 'Не показывать активность?', hideQuestionHint: 'Actify перестанет публиковать текущую активность в Discord.', cancel: 'Отмена', hideTrack: 'Скрыть этот трек', disableBrowser: 'Отключить браузер', exclude: 'Исключить',
     toastEnabled: 'Настройка включена', toastDisabled: 'Настройка выключена', saveError: 'Не удалось изменить настройку',
-    platformChanged: 'Платформа', noSource: 'Источник не указан',
+    platformChanged: 'Платформа', noSource: 'Источник не указан', musicGroup: 'Музыка', videoGroup: 'Видео', streamsGroup: 'Трансляции',
   },
   en: {
     now: 'Now playing', platforms: 'Platforms', settings: 'Settings',
@@ -76,7 +84,7 @@ const copy = {
     realTime: 'Real-time updates', realTimeHint: 'Title, artist, artwork, and timeline come from the Windows media session.',
     hideQuestion: 'Hide this activity?', hideQuestionHint: 'Actify will stop publishing the current activity to Discord.', cancel: 'Cancel', hideTrack: 'Hide this track', disableBrowser: 'Disable browser', exclude: 'Exclude',
     toastEnabled: 'Setting enabled', toastDisabled: 'Setting disabled', saveError: 'Could not change the setting',
-    platformChanged: 'Platform', noSource: 'No source specified',
+    platformChanged: 'Platform', noSource: 'No source specified', musicGroup: 'Music', videoGroup: 'Video', streamsGroup: 'Streams',
   },
 };
 
@@ -93,11 +101,13 @@ const platformNames = {
   Deezer: { ru: 'Deezer', en: 'Deezer' },
   Tidal: { ru: 'Tidal', en: 'Tidal' },
   'Сбер Звук': { ru: 'Сбер Звук', en: 'Sber Zvuk' },
+  Spotify: { ru: 'Spotify', en: 'Spotify' }, Twitch: { ru: 'Twitch', en: 'Twitch' }, Kick: { ru: 'Kick', en: 'Kick' }, Trovo: { ru: 'Trovo', en: 'Trovo' },
+  Rutube: { ru: 'Rutube', en: 'Rutube' }, 'Disney+': { ru: 'Disney+', en: 'Disney+' }, Netflix: { ru: 'Netflix', en: 'Netflix' }, 'Кинопоиск': { ru: 'Кинопоиск', en: 'Kinopoisk' },
 };
 
 function tx(locale, key) { return copy[locale]?.[key] || copy.en[key] || key; }
 function platformLabel(name, locale) { return platformNames[name]?.[locale] || name; }
-function isVideoPlatform(name) { return name === 'YouTube' || name === 'VK Видео'; }
+function isVideoPlatform(name) { return ['YouTube', 'VK Видео', 'Rutube', 'Disney+', 'Netflix', 'Кинопоиск', 'Twitch', 'Kick', 'Trovo'].includes(name); }
 function systemLocale() { return String(navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en'; }
 
 function formatTime(value) {
@@ -290,6 +300,7 @@ function App() {
   const pageTitle = activeNav === 'now' ? tx(locale, 'now') : activeNav === 'platforms' ? tx(locale, 'platforms') : tx(locale, 'settings');
   const pageHint = activeNav === 'now' ? '' : activeNav === 'platforms' ? tx(locale, 'platformsHint') : tx(locale, 'settingsHint');
   const stateLabel = (state) => state === 'disabled' ? tx(locale, 'disabled') : state === 'playing' ? tx(locale, 'playing') : state === 'paused' ? tx(locale, 'paused') : tx(locale, 'enabled');
+  const renderPlatformList = (group) => <div className="platform-list">{platforms.filter((platform) => platform.group === group).map((platform) => { const state = platformState(platform); return <div className={`platform-row ${state === 'disabled' ? 'is-disabled' : ''}`} key={platform.key}><button className="toggle-hitbox" aria-label={`${platformLabel(platform.name, locale)}: ${stateLabel(state)}`} onClick={() => togglePlatform(platform)}><span className={`toggle ${state !== 'disabled' ? 'is-on' : ''}`}><span /></span></button><PlatformIcon platform={platform} /><div className="platform-copy"><strong>{platformLabel(platform.name, locale)}</strong><span className={state === 'playing' ? 'is-playing' : ''}>{stateLabel(state)}</span></div>{platform.homeUrl && <button className="platform-open" aria-label={`${locale === 'ru' ? 'Открыть' : 'Open'} ${platformLabel(platform.name, locale)}`} onClick={() => openUrl(platform.homeUrl)}><ExternalLink size={16} /></button>}</div>; })}</div>;
 
   return <div className="app-shell">
     <header className="window-bar"><div className="window-brand"><img className="brand-mark" src={actifyLogo} alt="Actify" /><span>Actify</span></div><div className="window-controls"><button aria-label="Minimize" onClick={() => window.shareMusic?.windowMinimize?.()}>−</button><button className="window-close" aria-label="Close" onClick={() => window.shareMusic?.windowClose?.()}>×</button></div></header>
@@ -298,7 +309,7 @@ function App() {
       <main className="main-content"><div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageHint}</p></div></div>
         <div className="page-stage" key={activeNav}>
           {activeNav === 'now' && (isEmpty ? <section className="empty-state"><span className="empty-orb"><Music2 size={25} /></span><h2>{tx(locale, 'nothing')}</h2><p>{tx(locale, 'emptyHint')}</p></section> : <><section className="now-playing"><Artwork className="album-art" art={track.art} title={track.title} /><div className="track-meta"><span className="eyebrow">{mediaType}</span><h2 title={track.title}>{track.title}</h2><p className="artist" title={track.artist}>{track.artist || tx(locale, 'unknownArtist')}</p>{!isVideo && <p className="album" title={track.album}>{albumLabel(track, progress, locale)}</p>}<div className="platform-line"><PlatformIcon platform={currentPlatform} /><span>{platformLabel(track.platform, locale)}</span></div><Progress track={track} progress={progress} locale={locale} /></div></section><button className="hide-activity-button" onClick={() => setHideDialog(true)}><EyeOff size={15} />{tx(locale, 'hideActivity')}</button><DiscordPreview track={track} progress={progress} locale={locale} showListenButton={preferences.showListenButton} showWatchButton={preferences.showWatchButton} shareActify={preferences.shareActify} onTogglePreference={togglePreference} /></>) }
-          {activeNav === 'platforms' && <section className="platforms-page"><div className="platform-list">{platforms.map((platform) => { const state = platformState(platform); return <div className={`platform-row ${state === 'disabled' ? 'is-disabled' : ''}`} key={platform.key}><button className="toggle-hitbox" aria-label={`${platformLabel(platform.name, locale)}: ${stateLabel(state)}`} onClick={() => togglePlatform(platform)}><span className={`toggle ${state !== 'disabled' ? 'is-on' : ''}`}><span /></span></button><PlatformIcon platform={platform} /><div className="platform-copy"><strong>{platformLabel(platform.name, locale)}</strong><span className={state === 'playing' ? 'is-playing' : ''}>{stateLabel(state)}</span></div>{platform.homeUrl && <button className="platform-open" aria-label={`${locale === 'ru' ? 'Открыть' : 'Open'} ${platformLabel(platform.name, locale)}`} onClick={() => openUrl(platform.homeUrl)}><ExternalLink size={16} /></button>}</div>; })}</div></section>}
+          {activeNav === 'platforms' && <section className="platforms-page platform-groups"><div className="platform-group platform-browser-group">{renderPlatformList('browser')}</div>{[['music', 'musicGroup'], ['video', 'videoGroup'], ['streams', 'streamsGroup']].map(([group, label]) => <div className="platform-group" key={group}><h2>{tx(locale, label)}</h2>{renderPlatformList(group)}</div>)}</section>}
           {activeNav === 'settings' && <section className="settings-section">
              <section className="update-card update-card-priority"><div><strong>{tx(locale, 'updateTitle')} · Actify {updateInfo.version}</strong><small>{updateInfo.sourceConfigured ? tx(locale, 'updateSource') : tx(locale, 'updateNotConfigured')}</small></div><button className="update-check-button" onClick={checkForUpdates} disabled={checkingUpdates || applyingUpdate}>{checkingUpdates ? tx(locale, 'checking') : tx(locale, 'checkUpdates')}</button></section>
              <button className="settings-switch-card" onClick={() => togglePreference('autoCheckUpdates')}><span className={`toggle ${preferences.autoCheckUpdates ? 'is-on' : ''}`}><span /></span><span><strong>{locale === 'ru' ? 'Проверять обновления автоматически' : 'Check for updates automatically'}</strong><small>{locale === 'ru' ? 'Проверять новую версию при запуске Actify.' : 'Check for a new version when Actify starts.'}</small></span></button>

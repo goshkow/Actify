@@ -16,7 +16,7 @@
 
 ## What is Actify?
 
-Actify helps you show music and other media activity in Discord from different sources, including SoundCloud, YouTube Music, Apple Music, Yandex Music, YouTube, and media played in your browser.
+Actify helps you show music, video, and livestream activity in Discord from sources including Spotify, SoundCloud, YouTube Music, Twitch, Netflix, Disney+, Kinopoisk, Rutube, and media played in your browser.
 
 It automatically detects what you are currently playing or watching and publishes the title, artist or channel, album, cover art, progress, and a link in Discord. It does not matter whether you use a desktop application or a browser: Actify will try to use the available track or video information from either source.
 
@@ -26,8 +26,11 @@ You are always in control of what gets shared. Enable only the platforms you wan
 
 - Music support for Yandex Music, Apple Music, SoundCloud, and YouTube Music.
 - Music support for VK Music, Amazon Music, Deezer, Tidal, and Sber Zvuk.
+- Spotify music activity.
 - Separate support for regular YouTube videos.
 - Separate support for VK Video.
+- Video activity from Rutube, Netflix, Disney+, and Kinopoisk.
+- Livestream activity from Twitch, Kick, and Trovo.
 - Browser media detection for supported websites and other browser activity.
 - Track and video title, artist or channel, album, artwork, duration, and playback progress.
 - Pause-aware status updates and timeline synchronization.

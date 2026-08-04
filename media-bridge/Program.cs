@@ -34,7 +34,10 @@ static bool HasPlatformMarker(string value)
            value.Contains("vkvideo") || value.Contains("vk.com/video") || value.Contains("vk музыка") ||
            value.Contains("vk.com/music") || value.Contains("vk.com/audio") || value.Contains("amazon music") ||
            value.Contains("music.amazon") || value.Contains("deezer") || value.Contains("tidal") ||
-           value.Contains("сбер звук") || value.Contains("zvuk");
+           value.Contains("сбер звук") || value.Contains("zvuk") || value.Contains("twitch") ||
+           value.Contains("kick") || value.Contains("trovo") || value.Contains("rutube") ||
+           value.Contains("disney+") || value.Contains("disneyplus") || value.Contains("netflix") ||
+           value.Contains("кинопоиск") || value.Contains("kinopoisk");
 }
 
 static string TrackWindowTitle(string title, string artist, string album)
@@ -82,6 +85,13 @@ static string PlatformFromSource(string source, string windowTitle)
     if (value.Contains("deezer")) return "Deezer";
     if (value.Contains("tidal")) return "Tidal";
     if (value.Contains("zvuk") || value.Contains("сбер звук") || value.Contains("sber zvuk")) return "Сбер Звук";
+    if (value.Contains("twitch.tv") || value.Contains("twitch")) return "Twitch";
+    if (value.Contains("kick.com") || value.Contains("kick streaming") || value.Contains(" - kick")) return "Kick";
+    if (value.Contains("trovo.live") || value.Contains("trovo")) return "Trovo";
+    if (value.Contains("rutube.ru") || value.Contains("rutube")) return "Rutube";
+    if (value.Contains("disneyplus.com") || value.Contains("disney+")) return "Disney+";
+    if (value.Contains("netflix.com") || value.Contains("netflix")) return "Netflix";
+    if (value.Contains("kinopoisk.ru") || value.Contains("кинопоиск") || value.Contains("kinopoisk")) return "Кинопоиск";
     if (value.Contains("yandex")) return "Яндекс Музыка";
     if (value.Contains("applemusic") || value.Contains("apple.music")) return "Apple Music";
     if (value.Contains("ytmusic")) return "YouTube Music";
@@ -130,12 +140,15 @@ static async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSe
             if (string.IsNullOrWhiteSpace(itemProps.Title)) continue;
             var matchingWindow = TrackWindowTitle(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
             var context = $"{matchingWindow} {itemProps.Subtitle} {itemProps.AlbumArtist} {string.Join(' ', itemProps.Genres ?? Array.Empty<string>())}";
-            if (WindowMatchesTrack(foreground, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle)) context = $"{context} {foreground}";
+            var foregroundMatchesTrack = WindowMatchesTrack(foreground, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            var foregroundHasPlatform = HasPlatformMarker(foreground);
+            if (foregroundMatchesTrack || (ReferenceEquals(item, preferredSession) && foregroundHasPlatform)) context = $"{context} {foreground}";
             var itemPlatform = PlatformFromSource(item.SourceAppUserModelId ?? string.Empty, context);
             var score = isPlaying ? 100 : 10;
             if (ReferenceEquals(item, preferredSession)) score += 35;
             if (!string.IsNullOrWhiteSpace(matchingWindow)) score += 45;
-            if (WindowMatchesTrack(foreground, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle)) score += 30;
+            if (foregroundMatchesTrack) score += 30;
+            else if (ReferenceEquals(item, preferredSession) && foregroundHasPlatform) score += 18;
             if (itemPlatform != "Браузер" && itemPlatform != "Медиаплеер") score += 20;
             candidates.Add((item, itemProps, matchingWindow, itemPlatform, score));
         }
@@ -199,6 +212,33 @@ static extern IntPtr GetTopWindow(IntPtr hWnd);
 static extern IntPtr GetWindow(IntPtr hWnd, uint command);
 
 var outputDirectory = args.Length > 0 ? args[0] : Path.Combine(Path.GetTempPath(), "Actify");
+if (args.Contains("--self-test"))
+{
+    var cases = new (string Source, string Context, string Expected)[]
+    {
+        ("chrome.exe", "track — SoundCloud soundcloud.com", "SoundCloud"),
+        ("chrome.exe", "open.spotify.com", "Spotify"),
+        ("chrome.exe", "music.yandex.ru", "Яндекс Музыка"),
+        ("chrome.exe", "vkvideo.ru", "VK Видео"),
+        ("chrome.exe", "vk.com/audio", "VK Музыка"),
+        ("chrome.exe", "music.amazon.com", "Amazon Music"),
+        ("chrome.exe", "deezer.com", "Deezer"),
+        ("chrome.exe", "tidal.com", "Tidal"),
+        ("chrome.exe", "zvuk.com", "Сбер Звук"),
+        ("chrome.exe", "twitch.tv", "Twitch"),
+        ("chrome.exe", "kick.com", "Kick"),
+        ("chrome.exe", "trovo.live", "Trovo"),
+        ("chrome.exe", "rutube.ru", "Rutube"),
+        ("chrome.exe", "disneyplus.com", "Disney+"),
+        ("chrome.exe", "netflix.com", "Netflix"),
+        ("chrome.exe", "kinopoisk.ru", "Кинопоиск"),
+        ("chrome.exe", "unknown.example", "Браузер"),
+    };
+    var failures = cases.Where(item => PlatformFromSource(item.Source, item.Context) != item.Expected).ToArray();
+    foreach (var failure in failures) Console.Error.WriteLine($"{failure.Context}: expected {failure.Expected}, got {PlatformFromSource(failure.Source, failure.Context)}");
+    Environment.ExitCode = failures.Length == 0 ? 0 : 1;
+    return;
+}
 Directory.CreateDirectory(outputDirectory);
 var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
 string? previous = null;
