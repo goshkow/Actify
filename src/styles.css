@@ -70,6 +70,12 @@ button { border: 0; color: inherit; font: inherit; cursor: pointer; }
 .compact-art { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 6px; object-fit: cover; }
 .compact-track > div { min-width: 0; }.compact-track strong, .compact-track span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.compact-track strong { margin-bottom: 3px; font-size: 10px; }.compact-track span { color: #a0a6b0; font-size: 8px; line-height: 1.45; }
 .compact-discord-card .preview-listen { padding: 8px; }
+.preview-action { position: relative; }
+.preview-action + .preview-action { margin-top: 7px; }
+.preview-action .preview-listen { width: 100%; }
+.preview-delete { position: absolute; top: -8px; right: -8px; z-index: 2; display: grid; width: 22px; height: 22px; place-items: center; padding: 0; border: 1px solid #454c58; border-radius: 50%; color: #cbd0d8; background: #252a33; opacity: 0; pointer-events: none; transition: opacity .14s ease, color .14s ease, background .14s ease, transform .14s ease; }
+.preview-action:hover .preview-delete, .preview-delete:focus-visible { opacity: 1; pointer-events: auto; }
+.preview-delete:hover { color: #fff; background: #a64e78; transform: scale(1.05); }
 .compact-discord-card .preview-listen { border-color: #6570f6; background: #5865f2; color: #fff; }
 .compact-discord-card .preview-listen:hover { border-color: #7580ff; background: #6570f6; }
 .settings-switch-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: 1px solid #303640; border-radius: 10px; background: #171a20; text-align: left; transition: background .16s ease, border-color .16s ease; }
