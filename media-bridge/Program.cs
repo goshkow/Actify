@@ -71,6 +71,27 @@ static string TrackWindowTitle(string title, string artist, string album)
     return found;
 }
 
+static string PlatformWindowTitle()
+{
+    var handle = GetTopWindow(IntPtr.Zero);
+    while (handle != IntPtr.Zero)
+    {
+        if (IsWindowVisible(handle))
+        {
+            var length = GetWindowTextLength(handle);
+            if (length > 0)
+            {
+                var buffer = new System.Text.StringBuilder(length + 1);
+                GetWindowText(handle, buffer, buffer.Capacity);
+                var windowTitle = buffer.ToString();
+                if (HasPlatformMarker(windowTitle)) return windowTitle;
+            }
+        }
+        handle = GetWindow(handle, 5);
+    }
+    return string.Empty;
+}
+
 static string PlatformFromSource(string source, string windowTitle)
 {
     var value = $"{source} {windowTitle}".ToLowerInvariant();
@@ -139,6 +160,8 @@ static async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSe
             var itemProps = await item.TryGetMediaPropertiesAsync();
             if (string.IsNullOrWhiteSpace(itemProps.Title)) continue;
             var matchingWindow = TrackWindowTitle(itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
+            if (string.IsNullOrWhiteSpace(matchingWindow) && ReferenceEquals(item, preferredSession))
+                matchingWindow = PlatformWindowTitle();
             var context = $"{matchingWindow} {itemProps.Subtitle} {itemProps.AlbumArtist} {string.Join(' ', itemProps.Genres ?? Array.Empty<string>())}";
             var foregroundMatchesTrack = WindowMatchesTrack(foreground, itemProps.Title, itemProps.Artist, itemProps.AlbumTitle);
             var foregroundHasPlatform = HasPlatformMarker(foreground);
