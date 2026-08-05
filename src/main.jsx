@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, EyeOff, ListMusic, Music2, Plus, Settings, Trash2 } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
-import actifyLogo from './assets/activify.svg';
 import './styles.css';
 
 const platformDefaults = [
@@ -24,6 +23,18 @@ const platformDefaults = [
   { key: 'kinopoisk', group: 'video', name: 'Кинопоиск', homeUrl: 'https://www.kinopoisk.ru/', fallbackIconUrl: './platform-icons/kinopoisk.png' },
   { key: 'twitch', group: 'streams', name: 'Twitch', homeUrl: 'https://www.twitch.tv/', fallbackIconUrl: './platform-icons/twitch.png' },
   { key: 'kick', group: 'streams', name: 'Kick', homeUrl: 'https://kick.com/', fallbackIconUrl: './platform-icons/kick.png' },
+  { key: 'vscode', group: 'development', name: 'Visual Studio Code', homeUrl: 'https://code.visualstudio.com/', fallbackIconUrl: './platform-icons/vscode.svg' },
+  { key: 'intellij', group: 'development', name: 'IntelliJ IDEA', homeUrl: 'https://www.jetbrains.com/idea/', fallbackIconUrl: './platform-icons/intellij-idea.png' },
+  { key: 'pycharm', group: 'development', name: 'PyCharm', homeUrl: 'https://www.jetbrains.com/pycharm/', fallbackIconUrl: './platform-icons/pycharm.png' },
+  { key: 'webstorm', group: 'development', name: 'WebStorm', homeUrl: 'https://www.jetbrains.com/webstorm/', fallbackIconUrl: './platform-icons/webstorm.png' },
+  { key: 'rustrover', group: 'development', name: 'RustRover', homeUrl: 'https://www.jetbrains.com/rust/', fallbackIconUrl: './platform-icons/rustrover.png' },
+  { key: 'clion', group: 'development', name: 'CLion', homeUrl: 'https://www.jetbrains.com/clion/', fallbackIconUrl: './platform-icons/clion.png' },
+  { key: 'goland', group: 'development', name: 'GoLand', homeUrl: 'https://www.jetbrains.com/go/', fallbackIconUrl: './platform-icons/goland.png' },
+  { key: 'phpstorm', group: 'development', name: 'PhpStorm', homeUrl: 'https://www.jetbrains.com/phpstorm/', fallbackIconUrl: './platform-icons/phpstorm.png' },
+  { key: 'rider', group: 'development', name: 'Rider', homeUrl: 'https://www.jetbrains.com/rider/', fallbackIconUrl: './platform-icons/rider.png' },
+  { key: 'rubymine', group: 'development', name: 'RubyMine', homeUrl: 'https://www.jetbrains.com/ruby/', fallbackIconUrl: './platform-icons/rubymine.png' },
+  { key: 'datagrip', group: 'development', name: 'DataGrip', homeUrl: 'https://www.jetbrains.com/datagrip/', fallbackIconUrl: './platform-icons/datagrip.png' },
+  { key: 'android-studio', group: 'development', name: 'Android Studio', homeUrl: 'https://developer.android.com/studio', fallbackIconUrl: './platform-icons/android-studio.png' },
 ];
 
 const copy = {
@@ -54,7 +65,7 @@ const copy = {
     realTime: 'Обновление в реальном времени', realTimeHint: 'Название, исполнитель, обложка и таймлайн поступают из системной медиасессии Windows.',
     hideQuestion: 'Не показывать активность?', hideQuestionHint: 'Actify перестанет публиковать текущую активность в Discord.', cancel: 'Отмена', hideTrack: 'Скрыть этот трек', disableBrowser: 'Отключить браузер', exclude: 'Исключить',
     toastEnabled: 'Настройка включена', toastDisabled: 'Настройка выключена', saveError: 'Не удалось изменить настройку',
-    platformChanged: 'Платформа', noSource: 'Источник не указан', musicGroup: 'Музыка', videoGroup: 'Видео', streamsGroup: 'Трансляции',
+    platformChanged: 'Платформа', noSource: 'Источник не указан', musicGroup: 'Музыка', videoGroup: 'Видео', streamsGroup: 'Трансляции', developmentGroup: 'Разработка',
   },
   en: {
     now: 'Now playing', platforms: 'Platforms', settings: 'Settings',
@@ -83,9 +94,18 @@ const copy = {
     realTime: 'Real-time updates', realTimeHint: 'Title, artist, artwork, and timeline come from the Windows media session.',
     hideQuestion: 'Hide this activity?', hideQuestionHint: 'Actify will stop publishing the current activity to Discord.', cancel: 'Cancel', hideTrack: 'Hide this track', disableBrowser: 'Disable browser', exclude: 'Exclude',
     toastEnabled: 'Setting enabled', toastDisabled: 'Setting disabled', saveError: 'Could not change the setting',
-    platformChanged: 'Platform', noSource: 'No source specified', musicGroup: 'Music', videoGroup: 'Video', streamsGroup: 'Streams',
+    platformChanged: 'Platform', noSource: 'No source specified', musicGroup: 'Music', videoGroup: 'Video', streamsGroup: 'Streams', developmentGroup: 'Development',
   },
 };
+
+Object.assign(copy.ru, {
+  acrylic: 'Акриловый фон окна',
+  acrylicHint: 'Включает нативный полупрозрачный фон Windows с мягким размытием.',
+});
+Object.assign(copy.en, {
+  acrylic: 'Acrylic window backdrop',
+  acrylicHint: 'Use the native Windows translucent backdrop with a soft blur.',
+});
 
 const platformNames = {
   'Браузер': { ru: 'Браузер', en: 'Browser' },
@@ -102,11 +122,18 @@ const platformNames = {
   'Сбер Звук': { ru: 'Сбер Звук', en: 'Sber Zvuk' },
   Spotify: { ru: 'Spotify', en: 'Spotify' }, Twitch: { ru: 'Twitch', en: 'Twitch' }, Kick: { ru: 'Kick', en: 'Kick' },
   Rutube: { ru: 'Rutube', en: 'Rutube' }, 'Disney+': { ru: 'Disney+', en: 'Disney+' }, Netflix: { ru: 'Netflix', en: 'Netflix' }, 'Кинопоиск': { ru: 'Кинопоиск', en: 'Kinopoisk' },
+  'Visual Studio Code': { ru: 'Visual Studio Code', en: 'Visual Studio Code' },
+  'IntelliJ IDEA': { ru: 'IntelliJ IDEA', en: 'IntelliJ IDEA' },
+  PyCharm: { ru: 'PyCharm', en: 'PyCharm' }, WebStorm: { ru: 'WebStorm', en: 'WebStorm' }, RustRover: { ru: 'RustRover', en: 'RustRover' },
+  CLion: { ru: 'CLion', en: 'CLion' }, GoLand: { ru: 'GoLand', en: 'GoLand' }, PhpStorm: { ru: 'PhpStorm', en: 'PhpStorm' },
+  Rider: { ru: 'Rider', en: 'Rider' }, RubyMine: { ru: 'RubyMine', en: 'RubyMine' }, DataGrip: { ru: 'DataGrip', en: 'DataGrip' },
+  'Android Studio': { ru: 'Android Studio', en: 'Android Studio' },
 };
 
 function tx(locale, key) { return copy[locale]?.[key] || copy.en[key] || key; }
 function platformLabel(name, locale) { return platformNames[name]?.[locale] || name; }
 function isVideoPlatform(name) { return ['YouTube', 'VK Видео', 'Rutube', 'Disney+', 'Netflix', 'Кинопоиск', 'Twitch', 'Kick'].includes(name); }
+function isDevelopmentPlatform(name) { return ['Visual Studio Code', 'IntelliJ IDEA', 'PyCharm', 'WebStorm', 'RustRover', 'CLion', 'GoLand', 'PhpStorm', 'Rider', 'RubyMine', 'DataGrip', 'Android Studio'].includes(name); }
 function systemLocale() { return String(navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en'; }
 
 function formatTime(value) {
@@ -177,7 +204,7 @@ function App() {
   const [discordConnected, setDiscordConnected] = useState(false);
   const [platforms, setPlatforms] = useState(platformDefaults);
   const [enabled, setEnabled] = useState({});
-  const [preferences, setPreferences] = useState({ showListenButton: true, showWatchButton: true, showPausedTrack: false, shareActify: true, minimizeToTray: true, launchAtStartup: false, autoCheckUpdates: true, includeBetaUpdates: true, blockedDomains: [] });
+  const [preferences, setPreferences] = useState({ showListenButton: true, showWatchButton: true, showPausedTrack: false, shareActify: true, minimizeToTray: true, launchAtStartup: false, launchInTrayAtStartup: false, acrylicBackdrop: false, autoCheckUpdates: true, includeBetaUpdates: true, blockedDomains: [] });
   const [progress, setProgress] = useState(0);
   const [toast, setToast] = useState('');
   const [hideDialog, setHideDialog] = useState(false);
@@ -197,7 +224,7 @@ function App() {
     window.shareMusic?.getConfig?.().then((config) => {
       setEnabled(config?.platformsEnabled || {});
       if (config?.language === 'ru' || config?.language === 'en') setLocale(config.language);
-      const nextPreferences = { showListenButton: config?.showListenButton !== false, showWatchButton: config?.showWatchButton !== false, showPausedTrack: config?.showPausedTrack === true, shareActify: config?.shareActify !== false, minimizeToTray: config?.minimizeToTray !== false, launchAtStartup: config?.launchAtStartup === true, launchInTrayAtStartup: config?.launchInTrayAtStartup === true, autoCheckUpdates: config?.autoCheckUpdates !== false, includeBetaUpdates: config?.includeBetaUpdates !== false, blockedDomains: Array.isArray(config?.blockedDomains) ? config.blockedDomains : [] };
+      const nextPreferences = { showListenButton: config?.showListenButton !== false, showWatchButton: config?.showWatchButton !== false, showPausedTrack: config?.showPausedTrack === true, shareActify: config?.shareActify !== false, minimizeToTray: config?.minimizeToTray !== false, launchAtStartup: config?.launchAtStartup === true, launchInTrayAtStartup: config?.launchInTrayAtStartup === true, acrylicBackdrop: config?.acrylicBackdrop === true, autoCheckUpdates: config?.autoCheckUpdates !== false, includeBetaUpdates: config?.includeBetaUpdates !== false, blockedDomains: Array.isArray(config?.blockedDomains) ? config.blockedDomains : [] };
       setPreferences(nextPreferences);
       if (nextPreferences.autoCheckUpdates) window.shareMusic?.checkForUpdates?.().then((result) => { if (result?.status === 'available') setUpdateResult(result); }).catch(() => {});
     });
@@ -210,6 +237,10 @@ function App() {
     window.shareMusic?.connectDiscord?.().then((status) => setDiscordConnected(Boolean(status?.connected))).catch(() => setDiscordConnected(false));
     return () => { window.clearInterval(refreshTimer); unsubscribeTrack?.(); unsubscribeDiscord?.(); };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.backdrop = preferences.acrylicBackdrop ? 'acrylic' : 'solid';
+  }, [preferences.acrylicBackdrop]);
 
   useEffect(() => {
     const sourcePosition = track?.positionMs ?? 0;
@@ -295,26 +326,25 @@ function App() {
 
   const isEmpty = !track;
   const isVideo = isVideoPlatform(track?.platform);
-  const mediaType = isVideo ? tx(locale, 'video') : track?.platform ? tx(locale, 'track') : tx(locale, 'media');
+  const mediaType = isDevelopmentPlatform(track?.platform) ? tx(locale, 'developmentGroup') : isVideo ? tx(locale, 'video') : track?.platform ? tx(locale, 'track') : tx(locale, 'media');
   const pageTitle = activeNav === 'now' ? tx(locale, 'now') : activeNav === 'platforms' ? tx(locale, 'platforms') : tx(locale, 'settings');
   const pageHint = activeNav === 'now' ? '' : activeNav === 'platforms' ? tx(locale, 'platformsHint') : tx(locale, 'settingsHint');
   const stateLabel = (state) => state === 'disabled' ? tx(locale, 'disabled') : state === 'playing' ? tx(locale, 'playing') : state === 'paused' ? tx(locale, 'paused') : tx(locale, 'enabled');
   const renderPlatformList = (group) => <div className="platform-list">{platforms.filter((platform) => platform.group === group).map((platform) => { const state = platformState(platform); return <div className={`platform-row ${state === 'disabled' ? 'is-disabled' : ''}`} key={platform.key}><button className="toggle-hitbox" aria-label={`${platformLabel(platform.name, locale)}: ${stateLabel(state)}`} onClick={() => togglePlatform(platform)}><span className={`toggle ${state !== 'disabled' ? 'is-on' : ''}`}><span /></span></button><PlatformIcon platform={platform} /><div className="platform-copy"><strong>{platformLabel(platform.name, locale)}</strong><span className={state === 'playing' ? 'is-playing' : ''}>{stateLabel(state)}</span></div>{platform.homeUrl && <button className="platform-open" aria-label={`${locale === 'ru' ? 'Открыть' : 'Open'} ${platformLabel(platform.name, locale)}`} onClick={() => openUrl(platform.homeUrl)}><ExternalLink size={16} /></button>}</div>; })}</div>;
 
   return <div className="app-shell">
-    <header className="window-bar"><div className="window-brand"><img className="brand-mark" src={actifyLogo} alt="Actify" /><span>Actify</span></div><div className="window-controls"><button aria-label="Minimize" onClick={() => window.shareMusic?.windowMinimize?.()}>−</button><button className="window-close" aria-label="Close" onClick={() => window.shareMusic?.windowClose?.()}>×</button></div></header>
     <div className="app-body">
       <aside className="sidebar"><nav aria-label="Main navigation">{nav.map(([key, Icon]) => <button key={key} className={`nav-item ${activeNav === key ? 'is-active' : ''}`} onClick={() => setActiveNav(key)}><Icon size={19} /><span>{tx(locale, key)}</span></button>)}</nav><div className="discord-status"><span className={`status-dot ${discordConnected ? 'is-online' : ''}`} /><div><strong>Discord {discordConnected ? tx(locale, 'connected') : tx(locale, 'unavailable')}</strong><span>{discordConnected ? tx(locale, 'presenceActive') : tx(locale, 'waitingDiscord')}</span></div></div></aside>
       <main className="main-content"><div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageHint}</p></div></div>
         <div className="page-stage" key={activeNav}>
           {activeNav === 'now' && (isEmpty ? <section className="empty-state"><span className="empty-orb"><Music2 size={25} /></span><h2>{tx(locale, 'nothing')}</h2><p>{tx(locale, 'emptyHint')}</p></section> : <><section className="now-playing"><Artwork className="album-art" art={track.art} title={track.title} /><div className="track-meta"><span className="eyebrow">{mediaType}</span><h2 title={track.title}>{track.title}</h2>{!isVideo && <p className="artist" title={track.artist}>{track.artist || tx(locale, 'unknownArtist')}</p>}{!isVideo && <p className="album" title={track.album}>{albumLabel(track, progress, locale)}</p>}<div className="platform-line"><PlatformIcon platform={currentPlatform} /><span>{platformLabel(track.platform, locale)}</span></div><Progress track={track} progress={progress} locale={locale} /></div></section><button className="hide-activity-button" onClick={() => setHideDialog(true)}><EyeOff size={15} />{tx(locale, 'hideActivity')}</button><DiscordPreview track={track} progress={progress} locale={locale} showListenButton={preferences.showListenButton} showWatchButton={preferences.showWatchButton} shareActify={preferences.shareActify} onTogglePreference={togglePreference} /></>) }
-          {activeNav === 'platforms' && <section className="platforms-page platform-groups"><div className="platform-group platform-browser-group">{renderPlatformList('browser')}</div>{[['music', 'musicGroup'], ['video', 'videoGroup'], ['streams', 'streamsGroup']].map(([group, label]) => <div className="platform-group" key={group}><h2>{tx(locale, label)}</h2>{renderPlatformList(group)}</div>)}</section>}
+          {activeNav === 'platforms' && <section className="platforms-page platform-groups"><div className="platform-group platform-browser-group">{renderPlatformList('browser')}</div>{[['music', 'musicGroup'], ['video', 'videoGroup'], ['streams', 'streamsGroup'], ['development', 'developmentGroup']].map(([group, label]) => <div className="platform-group" key={group}><h2>{tx(locale, label)}</h2>{renderPlatformList(group)}</div>)}</section>}
           {activeNav === 'settings' && <section className="settings-section">
              <section className="update-card update-card-priority"><div><strong>{tx(locale, 'updateTitle')} · Actify {updateInfo.version}</strong><small>{updateInfo.sourceConfigured ? tx(locale, 'updateSource') : tx(locale, 'updateNotConfigured')}</small></div><button className="update-check-button" onClick={checkForUpdates} disabled={checkingUpdates || applyingUpdate}>{checkingUpdates ? tx(locale, 'checking') : tx(locale, 'checkUpdates')}</button></section>
              <button className="settings-switch-card" onClick={() => togglePreference('autoCheckUpdates')}><span className={`toggle ${preferences.autoCheckUpdates ? 'is-on' : ''}`}><span /></span><span><strong>{locale === 'ru' ? 'Проверять обновления автоматически' : 'Check for updates automatically'}</strong><small>{locale === 'ru' ? 'Проверять новую версию при запуске Actify.' : 'Check for a new version when Actify starts.'}</small></span></button>
              <button className="settings-switch-card" onClick={() => togglePreference('includeBetaUpdates')}><span className={`toggle ${preferences.includeBetaUpdates ? 'is-on' : ''}`}><span /></span><span><strong>{locale === 'ru' ? 'Получать beta-версии' : 'Include beta versions'}</strong><small>{locale === 'ru' ? 'Стабильные версии также будут предлагаться.' : 'Stable versions will still be offered.'}</small></span></button>
              <div className="settings-switch-card language-card"><span><strong>{tx(locale, 'language')}</strong><small>{locale === 'ru' ? tx(locale, 'russian') : tx(locale, 'english')}</small></span><select value={locale} onChange={(event) => changeLocale(event.target.value)} aria-label={tx(locale, 'language')}><option value="ru">{tx(locale, 'russian')}</option><option value="en">{tx(locale, 'english')}</option></select></div>
-             <div className="settings-group"><h2>{locale === 'ru' ? 'Приложение' : 'Application'}</h2>{[[`minimizeToTray`, 'tray', 'trayHint'], [`launchAtStartup`, 'startup', 'startupHint'], [`launchInTrayAtStartup`, 'startupTray', 'startupTrayHint', true]].map(([key, title, hint, requiresStartup]) => <button className="settings-switch-card" key={key} disabled={requiresStartup && !preferences.launchAtStartup} onClick={() => { if (!(requiresStartup && !preferences.launchAtStartup)) togglePreference(key); }}><span className={`toggle ${preferences[key] ? 'is-on' : ''}`}><span /></span><span><strong>{tx(locale, title)}</strong><small>{tx(locale, hint)}</small></span></button>)}</div><div className="settings-group"><h2>{locale === 'ru' ? 'Интеграция с Discord' : 'Discord integration'}</h2>{[[`showListenButton`, 'listenButton', 'listenHint'], [`showWatchButton`, 'watchButton', 'watchHint'], [`shareActify`, 'shareActify', 'shareHint'], [`showPausedTrack`, 'pausedTrack', 'pausedHint']].map(([key, title, hint]) => <button className="settings-switch-card" key={key} onClick={() => togglePreference(key)}><span className={`toggle ${preferences[key] ? 'is-on' : ''}`}><span /></span><span><strong>{tx(locale, title)}</strong><small>{tx(locale, hint)}</small></span></button>)}</div>
+             <div className="settings-group"><h2>{locale === 'ru' ? 'Приложение' : 'Application'}</h2>{[[`minimizeToTray`, 'tray', 'trayHint'], [`launchAtStartup`, 'startup', 'startupHint'], [`launchInTrayAtStartup`, 'startupTray', 'startupTrayHint', true], [`acrylicBackdrop`, 'acrylic', 'acrylicHint']].map(([key, title, hint, requiresStartup]) => <button className="settings-switch-card" key={key} disabled={requiresStartup && !preferences.launchAtStartup} onClick={() => { if (!(requiresStartup && !preferences.launchAtStartup)) togglePreference(key); }}><span className={`toggle ${preferences[key] ? 'is-on' : ''}`}><span /></span><span><strong>{tx(locale, title)}</strong><small>{tx(locale, hint)}</small></span></button>)}</div><div className="settings-group"><h2>{locale === 'ru' ? 'Интеграция с Discord' : 'Discord integration'}</h2>{[[`showListenButton`, 'listenButton', 'listenHint'], [`showWatchButton`, 'watchButton', 'watchHint'], [`shareActify`, 'shareActify', 'shareHint'], [`showPausedTrack`, 'pausedTrack', 'pausedHint']].map(([key, title, hint]) => <button className="settings-switch-card" key={key} onClick={() => togglePreference(key)}><span className={`toggle ${preferences[key] ? 'is-on' : ''}`}><span /></span><span><strong>{tx(locale, title)}</strong><small>{tx(locale, hint)}</small></span></button>)}</div>
             <form className="blocked-sites" onSubmit={addBlockedDomain}><div><strong>{tx(locale, 'blockedTitle')}</strong><small>{tx(locale, 'blockedHint')}</small></div><div className="blocked-sites-entry"><input value={domainDraft} onChange={(event) => setDomainDraft(event.target.value)} placeholder={tx(locale, 'domainPlaceholder')} aria-label={tx(locale, 'blockedTitle')} /><button type="submit" aria-label={tx(locale, 'addSite')}><Plus size={16} /></button></div>{preferences.blockedDomains.length > 0 && <div className="blocked-domain-list">{preferences.blockedDomains.map((domain) => <span key={domain}>{domain}<button type="button" aria-label={`${tx(locale, 'remove')} ${domain}`} onClick={() => removeBlockedDomain(domain)}><Trash2 size={13} /></button></span>)}</div>}</form>
           </section>}
         </div>{toast && <div className="toast" role="status">{toast}</div>}
