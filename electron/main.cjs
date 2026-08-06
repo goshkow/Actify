@@ -57,6 +57,12 @@ let pendingBrowserClassification = null;
 const artDirectory = path.join(app.getPath('userData'), 'art');
 const configPath = path.join(app.getPath('userData'), 'config.json');
 const debugLogPath = path.join(app.getPath('userData'), 'actify-debug.log');
+const actifyTempRoot = app.getPath('temp');
+const ACTIFY_TEMP_MAX_BYTES = 768 * 1024 * 1024;
+const ACTIFY_UPDATE_MAX_BYTES = 512 * 1024 * 1024;
+const ACTIFY_TEMP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const ACTIFY_LOG_MAX_BYTES = 8 * 1024 * 1024;
+const MANAGED_TEMP_ENTRY = /^Actify(?:-update-[\w.-]+-\d+)?$/i;
 const CONFIG_DEFAULTS = Object.freeze({
   platformsEnabled: {},
   showListenButton: true,
@@ -75,11 +81,96 @@ const CONFIG_DEFAULTS = Object.freeze({
   hiddenActivities: [],
 });
 
+function trimDebugLogFile() {
+  try {
+    const stat = fs.statSync(debugLogPath);
+    if (stat.size <= ACTIFY_LOG_MAX_BYTES) return;
+    const keepBytes = Math.floor(ACTIFY_LOG_MAX_BYTES * 0.75);
+    const fd = fs.openSync(debugLogPath, 'r');
+    const buffer = Buffer.alloc(keepBytes);
+    fs.readSync(fd, buffer, 0, keepBytes, Math.max(0, stat.size - keepBytes));
+    fs.closeSync(fd);
+    fs.writeFileSync(debugLogPath, Buffer.concat([Buffer.from('{"stage":"log.rotated"}\n'), buffer]));
+  } catch { /* log rotation must never affect playback */ }
+}
+
 function debugLog(stage, data = {}) {
   try {
+    trimDebugLogFile();
     const record = { at: new Date().toISOString(), stage, ...data };
     fs.appendFileSync(debugLogPath, `${JSON.stringify(record)}\n`, 'utf8');
   } catch { /* logging must never affect playback */ }
+}
+
+function managedTempEntryPath(name) {
+  const candidate = path.join(actifyTempRoot, name);
+  if (path.dirname(candidate) !== actifyTempRoot) return null;
+  if (MANAGED_TEMP_ENTRY.test(name)) return candidate;
+  // electron-builder's Windows portable launcher extracts the application
+  // into a random Temp subdirectory. Interrupted/crashed launches can leave
+  // those 300+ MB directories behind, so recognize only folders that contain
+  // Actify.exe and its own resources directory. Never scan or remove generic
+  // Temp folders.
+  const currentExtraction = path.dirname(process.execPath);
+  if (candidate === currentExtraction) return null;
+  try {
+    if (fs.statSync(candidate).isDirectory() &&
+        fs.existsSync(path.join(candidate, 'Actify.exe')) &&
+        fs.existsSync(path.join(candidate, 'resources'))) return candidate;
+  } catch { /* entry disappeared during cleanup */ }
+  return null;
+}
+
+function directorySize(target) {
+  try {
+    const stat = fs.lstatSync(target);
+    if (stat.isSymbolicLink()) return 0;
+    if (!stat.isDirectory()) return stat.size;
+    return fs.readdirSync(target, { withFileTypes: true })
+      .reduce((total, entry) => total + directorySize(path.join(target, entry.name)), 0);
+  } catch { return 0; }
+}
+
+function cleanupActifyTemp() {
+  const now = Date.now();
+  const entries = [];
+  try {
+    for (const entry of fs.readdirSync(actifyTempRoot, { withFileTypes: true })) {
+      const target = managedTempEntryPath(entry.name);
+      if (!target) continue;
+      const stat = fs.statSync(target);
+      entries.push({ name: entry.name, target, size: directorySize(target), lastWrite: stat.mtimeMs });
+    }
+  } catch (error) {
+    debugLog('temp.scan_error', { error: String(error) });
+    return;
+  }
+
+  const removed = [];
+  for (const entry of entries.filter((item) => now - item.lastWrite > ACTIFY_TEMP_MAX_AGE_MS)) {
+    try {
+      fs.rmSync(entry.target, { recursive: true, force: true });
+      removed.push({ name: entry.name, reason: 'old', bytes: entry.size });
+    } catch (error) {
+      debugLog('temp.remove_error', { name: entry.name, error: String(error) });
+    }
+  }
+
+  const remaining = entries
+    .filter((entry) => !removed.some((item) => item.name === entry.name))
+    .sort((left, right) => left.lastWrite - right.lastWrite);
+  let total = remaining.reduce((sum, entry) => sum + entry.size, 0);
+  for (const entry of remaining) {
+    if (total <= ACTIFY_TEMP_MAX_BYTES) break;
+    try {
+      fs.rmSync(entry.target, { recursive: true, force: true });
+      total -= entry.size;
+      removed.push({ name: entry.name, reason: 'quota', bytes: entry.size });
+    } catch (error) {
+      debugLog('temp.remove_error', { name: entry.name, error: String(error) });
+    }
+  }
+  if (removed.length) debugLog('temp.cleaned', { bytes: removed.reduce((sum, item) => sum + item.bytes, 0), entries: removed });
 }
 
 function formatPresenceTime(milliseconds) {
@@ -317,12 +408,23 @@ async function applyUpdate(_event, update = {}) {
   const portableExecutable = String(process.env.PORTABLE_EXECUTABLE_FILE || '').trim();
   const assetUrl = String(portableExecutable ? update.portableUrl : update.assetUrl || '').trim();
   if (!/^https:\/\/(?:github\.com|objects\.githubusercontent\.com)\//i.test(assetUrl)) return { status: 'error', reason: 'invalid_asset_url' };
+  cleanupActifyTemp();
   const response = await networkFetch(assetUrl, { headers: { Accept: 'application/octet-stream' } });
+  const declaredSize = Number(response.headers.get('content-length') || 0);
+  if (declaredSize > ACTIFY_UPDATE_MAX_BYTES) {
+    debugLog('update.rejected_too_large', { bytes: declaredSize, maxBytes: ACTIFY_UPDATE_MAX_BYTES });
+    return { status: 'error', reason: 'update_too_large' };
+  }
+  const payload = Buffer.from(await response.arrayBuffer());
+  if (payload.length > ACTIFY_UPDATE_MAX_BYTES) {
+    debugLog('update.rejected_too_large', { bytes: payload.length, maxBytes: ACTIFY_UPDATE_MAX_BYTES });
+    return { status: 'error', reason: 'update_too_large' };
+  }
   const version = String(update.latestVersion || app.getVersion()).replace(/[^\w.-]/g, '_');
   const updateDirectory = path.join(app.getPath('temp'), `Actify-update-${version}-${Date.now()}`);
   fs.mkdirSync(updateDirectory, { recursive: true });
   const payloadPath = path.join(updateDirectory, portableExecutable ? 'update.zip' : 'update.exe');
-  fs.writeFileSync(payloadPath, Buffer.from(await response.arrayBuffer()));
+  fs.writeFileSync(payloadPath, payload);
   const ps = (value) => `'${String(value).replace(/'/g, "''")}'`;
   const scriptPath = path.join(updateDirectory, 'update.ps1');
   const restartPath = app.getPath('exe');
@@ -1926,6 +2028,7 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
+  cleanupActifyTemp();
   ipcMain.handle('discord:connect', connectDiscord);
   ipcMain.handle('config:get', () => readConfig());
   ipcMain.handle('platforms:get', fetchPlatformApplications);
