@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, EyeOff, ListMusic, Music2, Plus, Settings, Trash2 } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
+import actifyLogo from './assets/activify.svg';
 import './styles.css';
 
 const platformDefaults = [
@@ -333,6 +334,13 @@ function App() {
   const renderPlatformList = (group) => <div className="platform-list">{platforms.filter((platform) => platform.group === group).map((platform) => { const state = platformState(platform); return <div className={`platform-row ${state === 'disabled' ? 'is-disabled' : ''}`} key={platform.key}><button className="toggle-hitbox" aria-label={`${platformLabel(platform.name, locale)}: ${stateLabel(state)}`} onClick={() => togglePlatform(platform)}><span className={`toggle ${state !== 'disabled' ? 'is-on' : ''}`}><span /></span></button><PlatformIcon platform={platform} /><div className="platform-copy"><strong>{platformLabel(platform.name, locale)}</strong><span className={state === 'playing' ? 'is-playing' : ''}>{stateLabel(state)}</span></div>{platform.homeUrl && <button className="platform-open" aria-label={`${locale === 'ru' ? 'Открыть' : 'Open'} ${platformLabel(platform.name, locale)}`} onClick={() => openUrl(platform.homeUrl)}><ExternalLink size={16} /></button>}</div>; })}</div>;
 
   return <div className="app-shell">
+    <header className="window-bar">
+      <div className="window-brand"><img className="brand-mark" src={actifyLogo} alt="Actify" draggable="false" /><span>Actify</span></div>
+      <div className="window-controls">
+        <button aria-label={locale === 'ru' ? 'Свернуть' : 'Minimize'} onClick={() => window.shareMusic?.windowMinimize?.()}>−</button>
+        <button className="window-close" aria-label={locale === 'ru' ? 'Закрыть' : 'Close'} onClick={() => window.shareMusic?.windowClose?.()}>×</button>
+      </div>
+    </header>
     <div className="app-body">
       <aside className="sidebar"><nav aria-label="Main navigation">{nav.map(([key, Icon]) => <button key={key} className={`nav-item ${activeNav === key ? 'is-active' : ''}`} onClick={() => setActiveNav(key)}><Icon size={19} /><span>{tx(locale, key)}</span></button>)}</nav><div className="discord-status"><span className={`status-dot ${discordConnected ? 'is-online' : ''}`} /><div><strong>Discord {discordConnected ? tx(locale, 'connected') : tx(locale, 'unavailable')}</strong><span>{discordConnected ? tx(locale, 'presenceActive') : tx(locale, 'waitingDiscord')}</span></div></div></aside>
       <main className="main-content"><div className="page-heading"><div><h1>{pageTitle}</h1><p>{pageHint}</p></div></div>

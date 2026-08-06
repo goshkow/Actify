@@ -107,13 +107,13 @@ static string TrackWindowTitle(string title, string artist, string album)
     {
         if (!IsWindowVisible(handle))
         {
-            handle = GetWindow(handle, 5);
+            handle = GetWindow(handle, 2); // GW_HWNDNEXT
             continue;
         }
         var length = GetWindowTextLength(handle);
         if (length <= 0)
         {
-            handle = GetWindow(handle, 5);
+            handle = GetWindow(handle, 2); // GW_HWNDNEXT
             continue;
         }
         var buffer = new System.Text.StringBuilder(length + 1);
@@ -123,7 +123,7 @@ static string TrackWindowTitle(string title, string artist, string album)
         var score = WindowTrackScore(windowTitle, title, artist, album);
         if (score > 0 && HasPlatformMarker(value))
             matches.Add((windowTitle, score, PlatformFromSource("chrome.exe", windowTitle)));
-        handle = GetWindow(handle, 5);
+        handle = GetWindow(handle, 2); // GW_HWNDNEXT
     }
     foreach (var browser in BrowserProcessWindows())
     {
@@ -371,7 +371,7 @@ static IntPtr MostRecentBrowserWindowHandle()
     while (handle != IntPtr.Zero)
     {
         if (IsWindowVisible(handle) && IsBrowserWindow(handle)) return handle;
-        handle = GetWindow(handle, 5);
+        handle = GetWindow(handle, 2); // GW_HWNDNEXT
     }
     return IntPtr.Zero;
 }
@@ -482,7 +482,7 @@ static (string Process, string Title)? DevelopmentWindow()
     while (handle != IntPtr.Zero)
     {
         if (IsWindowVisible(handle)) handles.Add(handle);
-        handle = GetWindow(handle, 5);
+        handle = GetWindow(handle, 2); // GW_HWNDNEXT
     }
     handles.Sort((left, right) => left == foreground ? -1 : right == foreground ? 1 : 0);
     foreach (var window in handles)
@@ -702,7 +702,6 @@ async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSessionMa
     try
     {
         var development = ReadDevelopmentCurrent();
-        if (development is not null && IsDevelopmentForeground()) return development;
         var preferredSession = manager.GetCurrentSession();
         var foreground = ForegroundWindowTitle();
         var foregroundHandle = GetForegroundWindow();
@@ -722,6 +721,17 @@ async Task<object?> ReadCurrentAsync(GlobalSystemMediaTransportControlsSessionMa
                      .ToArray())
             browserContextCache.Remove(staleKey);
         var sessions = manager.GetSessions().ToArray();
+        // A paused GSMTC record can remain alive long after the user stopped
+        // listening. It must not hide an IDE activity. Prefer the IDE when it
+        // is foreground, or when there is no genuinely playing media session.
+        // If another player is actually playing, keep the media activity as
+        // the primary presence instead of replacing it with a background IDE.
+        var hasPlayingMedia = sessions.Any(item =>
+        {
+            try { return item.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing; }
+            catch { return false; }
+        });
+        if (development is not null && (IsDevelopmentForeground() || !hasPlayingMedia)) return development;
         var browserSessionCount = sessions.Count(item => IsBrowserSource(item.SourceAppUserModelId ?? string.Empty));
         var candidates = new List<(GlobalSystemMediaTransportControlsSession Session, GlobalSystemMediaTransportControlsSessionMediaProperties Props, string Window, string Platform, string Key, string Group, int Score, bool IsPlaying, bool IsPaused, bool DirectForeground)>();
         foreach (var item in sessions)
@@ -1018,7 +1028,7 @@ if (args.Contains("--window-test"))
             catch { processName = string.Empty; }
             Console.WriteLine(JsonSerializer.Serialize(new { processName, title = buffer.ToString(), browser = IsBrowserWindow(handle) }));
         }
-        handle = GetWindow(handle, 5);
+        handle = GetWindow(handle, 2); // GW_HWNDNEXT
     }
     return;
 }

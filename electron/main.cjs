@@ -463,7 +463,11 @@ function showMainWindow() {
 function applyWindowBackdrop(enabled = readConfig().acrylicBackdrop) {
   if (!mainWindow || mainWindow.isDestroyed() || typeof mainWindow.setBackgroundMaterial !== 'function') return;
   try {
-    mainWindow.setBackgroundMaterial(enabled ? 'acrylic' : 'none');
+    // Actify owns a frameless rounded surface. Native acrylic bleeds through
+    // the transparent host and makes the window look like a second backdrop,
+    // so keep the host material disabled (the argument remains for config
+    // compatibility with older beta versions).
+    mainWindow.setBackgroundMaterial('none');
   } catch (error) {
     debugLog('window.backdrop_error', { enabled: Boolean(enabled), error: String(error) });
   }
@@ -1895,15 +1899,14 @@ function createWindow() {
     width: 800,
     height: 540,
     title: 'Actify',
-    frame: true,
+    frame: false,
     resizable: false,
     maximizable: false,
     fullscreenable: false,
-    transparent: false,
-    backgroundColor: '#101216',
+    transparent: true,
+    backgroundColor: '#00000000',
     backgroundMaterial: 'none',
-    hasShadow: true,
-    roundedCorners: true,
+    hasShadow: false,
     icon: appIconPath(),
     show: !process.argv.includes('--hidden'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
