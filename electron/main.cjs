@@ -638,6 +638,11 @@ function trackArtUrl(track) {
   return isDevelopmentPlatform(track?.platform) ? null : localArtUrl();
 }
 
+function samePlatformArt(track, previousTrack = currentTrack) {
+  if (!track || !previousTrack || track.platform !== previousTrack.platform) return undefined;
+  return previousTrack.art || undefined;
+}
+
 function helperPath() {
   if (app.isPackaged) return path.join(process.resourcesPath, 'media-bridge', 'ShareMusic.MediaBridge.exe');
   const candidates = [
@@ -1373,7 +1378,7 @@ function resolveAndApplyTrackMetadata(track, trackKey, attempt = 0) {
       ...currentTrack,
       artist: resolved.artist || currentTrack.artist,
       album: currentTrack.album || resolved.album || undefined,
-      art: trackArtUrl(track) || resolved.art || currentTrack.art || undefined,
+      art: trackArtUrl(track) || resolved.art || samePlatformArt(track) || undefined,
       discordArt: resolved.art || currentTrack.discordArt || undefined,
       url: resolved.url || currentTrack.url,
     };
@@ -1582,7 +1587,7 @@ async function handleTrack(track) {
       sessionKey: track.sessionKey || currentTrack.sessionKey,
       source: track.source || currentTrack.source,
       album: track.album || currentTrack.album,
-      art: trackArtUrl(track) || currentTrack.art || undefined,
+      art: trackArtUrl(track) || samePlatformArt(track) || undefined,
     };
     // UI Automation may expose the URL/title one polling cycle later. Once
     // it appears, re-run provider classification for this same media session
