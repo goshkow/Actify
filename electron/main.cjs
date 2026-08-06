@@ -563,16 +563,10 @@ function showMainWindow() {
 }
 
 function applyWindowBackdrop(enabled = readConfig().acrylicBackdrop) {
-  if (!mainWindow || mainWindow.isDestroyed() || typeof mainWindow.setBackgroundMaterial !== 'function') return;
-  try {
-    // Actify owns a frameless rounded surface. Native acrylic bleeds through
-    // the transparent host and makes the window look like a second backdrop,
-    // so keep the host material disabled (the argument remains for config
-    // compatibility with older beta versions).
-    mainWindow.setBackgroundMaterial('none');
-  } catch (error) {
-    debugLog('window.backdrop_error', { enabled: Boolean(enabled), error: String(error) });
-  }
+  // Kept as a compatibility hook for old config files. Beta 7 used a plain
+  // transparent host; applying a native material here can paint a white
+  // rectangle behind the renderer on some Windows builds.
+  void enabled;
 }
 
 function createTray() {
@@ -635,6 +629,13 @@ function localArtUrl() {
   if (!artUrl || !fs.existsSync(imagePath)) return null;
   const version = fs.statSync(imagePath).mtimeMs;
   return `${artUrl}?v=${version}`;
+}
+
+function trackArtUrl(track) {
+  // IDE snapshots do not own a Windows media thumbnail. Never reuse the
+  // previous Telegram/player thumbnail for development activity; its artwork
+  // is resolved from the IDE application icon instead.
+  return isDevelopmentPlatform(track?.platform) ? null : localArtUrl();
 }
 
 function helperPath() {
@@ -1372,7 +1373,7 @@ function resolveAndApplyTrackMetadata(track, trackKey, attempt = 0) {
       ...currentTrack,
       artist: resolved.artist || currentTrack.artist,
       album: currentTrack.album || resolved.album || undefined,
-      art: localArtUrl() || resolved.art || currentTrack.art || undefined,
+      art: trackArtUrl(track) || resolved.art || currentTrack.art || undefined,
       discordArt: resolved.art || currentTrack.discordArt || undefined,
       url: resolved.url || currentTrack.url,
     };
@@ -1511,7 +1512,7 @@ async function handleTrack(track) {
         paused: Boolean(track.paused),
         sourceUrl: track.sourceUrl || currentTrack.sourceUrl,
         sourceContext: currentTrack.sourceContext,
-        art: localArtUrl() || currentTrack.art || undefined,
+        art: trackArtUrl(track) || currentTrack.art || undefined,
       };
     }
     debugLog('track.browser_selection_held', {
@@ -1565,7 +1566,7 @@ async function handleTrack(track) {
       site: track.site || currentTrack.site,
       sourceUrl: track.sourceUrl || currentTrack.sourceUrl,
       sourceContext: currentTrack.sourceContext,
-      art: localArtUrl() || currentTrack.art || undefined,
+      art: trackArtUrl(track) || currentTrack.art || undefined,
     };
     debugLog('track.browser_downgrade_ignored', { title: track.title, platform: currentTrack.platform });
   } else if (sameTrack) {
@@ -1581,7 +1582,7 @@ async function handleTrack(track) {
       sessionKey: track.sessionKey || currentTrack.sessionKey,
       source: track.source || currentTrack.source,
       album: track.album || currentTrack.album,
-      art: localArtUrl() || currentTrack.art || undefined,
+      art: trackArtUrl(track) || currentTrack.art || undefined,
     };
     // UI Automation may expose the URL/title one polling cycle later. Once
     // it appears, re-run provider classification for this same media session
@@ -1607,7 +1608,7 @@ async function handleTrack(track) {
       ...track,
       paused: Boolean(track.paused),
       album: track.album || undefined,
-      art: localArtUrl() || undefined,
+      art: trackArtUrl(track) || undefined,
       discordArt: undefined,
       url: undefined,
       sourceUrl: track.sourceUrl || undefined,
@@ -1998,8 +1999,8 @@ async function setPresence(_event, payload, clientOverride = null) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 800,
-    height: 540,
+    width: 774,
+    height: 472,
     title: 'Actify',
     frame: false,
     resizable: false,
@@ -2007,14 +2008,12 @@ function createWindow() {
     fullscreenable: false,
     transparent: true,
     backgroundColor: '#00000000',
-    backgroundMaterial: 'none',
     hasShadow: false,
     icon: appIconPath(),
     show: !process.argv.includes('--hidden'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true },
   });
   mainWindow.setMenuBarVisibility(false);
-  applyWindowBackdrop(readConfig().acrylicBackdrop);
   mainWindow.on('close', (event) => {
     if (!isQuitting && readConfig().minimizeToTray) {
       event.preventDefault();
